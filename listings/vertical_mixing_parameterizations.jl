@@ -46,7 +46,7 @@ for (name, closure) in closures
     sim = run_vertical_mixing_simulation(closure)
     lines!(axb, sim.model.tracers.b, label=name)
     lines!(axu, sim.model.velocities.u, label=name)
-    lines!(axκ, sim.model.diffusivity_fields.κc, label=name)
+    lines!(axκ, sim.model.closure_fields.κc, label=name)
 end
 
 axislegend(axb, position=:lt)
