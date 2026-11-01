@@ -172,7 +172,7 @@ for Re in [Inf]
                                                   overwrite_files = true,
                                                   with_halos = true)
 
-    include(joinpath(@__DIR__, "_smoke_prelude.jl")); smoke_test_simulation!(simulation)
+    include(joinpath(@__DIR__, "_smoke_prelude.jl")); invokelatest(smoke_test_simulation!, simulation)
     run!(simulation)
 end
 
