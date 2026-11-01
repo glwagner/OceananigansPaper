@@ -1,7 +1,7 @@
 using Oceananigans
 using Oceananigans.ImmersedBoundaries: mask_immersed_field!
-using OrthogonalSphericalShellGrids
-using ClimaOcean
+using Oceananigans.OrthogonalSphericalShellGrids
+using NumericalEarth
 using GLMakie
 
 filename = "prototype_omip_simulation_surface.jld2"

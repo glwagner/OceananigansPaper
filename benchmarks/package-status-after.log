@@ -5,6 +5,7 @@ Status `~/OceananigansPaper/Project.toml`
   [13f3f980] CairoMakie v0.15.17
   [6ba0ff68] ClimaSeaIce v0.7.1
   [e9467ef8] GLMakie v0.13.17
+  [033835bb] JLD2 v0.6.7
   [da04e1cc] MPI v0.20.29
   [3da0fdf6] MPIPreferences v0.1.12
   [904d977b] NumericalEarth v0.9.0
