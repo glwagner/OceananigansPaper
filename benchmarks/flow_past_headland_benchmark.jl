@@ -54,5 +54,25 @@ simulation = Simulation(model, Δt=Δt_seconds)
 # velocities develop. The listing's initial Δt=5 s is representative for
 # the paper resolution + 0.1 m/s tidal forcing.
 
+# Output writers from listings/flow_past_headland.jl, attached only when
+# BENCHMARK_WITH_OUTPUT=1 (the harness clears them otherwise).
+prefix = "flow_past_headland_benchmark_$Nz"
+u, v, w = model.velocities
+ζ = ∂x(v) - ∂y(u)
+
+using Oceanostics: ErtelPotentialVorticity
+q = Field(ErtelPotentialVorticity(model; tracer_name=:T))
+outputs = merge(model.velocities, model.tracers, (; ζ, q))
+
+simulation.output_writers[:xy] = JLD2Writer(model, outputs, indices = (:, :, grid.Nz),
+                                            schedule = TimeInterval(10minutes),
+                                            filename = prefix * "_xy.jld2", overwrite_files = true)
+simulation.output_writers[:xz] = JLD2Writer(model, outputs, indices = (:, grid.Ny÷2, :),
+                                            schedule = TimeInterval(10minutes),
+                                            filename = prefix * "_xz.jld2", overwrite_files = true)
+simulation.output_writers[:xyz] = JLD2Writer(model, outputs,
+                                             schedule = TimeInterval(20minutes),
+                                             filename = prefix * "_xyz.jld2", overwrite_files = true)
+
 measure_sypd!(simulation; name="flow_past_headland",
               extra_config=(; Nz, weno_order=9, dt_seconds=Δt_seconds, U₂, T₂_seconds=Float64(T₂)))

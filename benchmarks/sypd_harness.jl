@@ -14,6 +14,8 @@
 
 using Printf
 using Dates
+using Pkg
+using SHA
 
 function _write_json(io, x; indent=0)
     pad = "  " ^ indent
@@ -49,8 +51,17 @@ function measure_sypd!(simulation; warmup::Int=parse(Int, get(ENV, "BENCHMARK_WA
                                     name::String="benchmark",
                                     extra_config::NamedTuple=NamedTuple())
 
-    empty!(simulation.output_writers)
-    empty!(simulation.diagnostics)
+    # BENCHMARK_WITH_OUTPUT=1 keeps the caller's output writers/checkpointer
+    # attached (the "with I/O" variant); otherwise they are cleared (hot path).
+    with_output = get(ENV, "BENCHMARK_WITH_OUTPUT", "0") == "1"
+    variant = with_output ? "with_output" : "hot_path"
+    writer_names = collect(string.(keys(simulation.output_writers)))
+    if !with_output
+        empty!(simulation.output_writers)
+        empty!(simulation.diagnostics)
+    end
+    callback_names = collect(string.(keys(simulation.callbacks)))
+    sync() = isdefined(Main, :CUDA) ? Main.CUDA.synchronize() : nothing
 
     sim_t0_warmup = simulation.model.clock.time
     iter_t0_warmup = simulation.model.clock.iteration
@@ -60,6 +71,7 @@ function measure_sypd!(simulation; warmup::Int=parse(Int, get(ENV, "BENCHMARK_WA
     simulation.stop_time = Inf
     wall_start_warmup = time()
     run!(simulation)
+    sync()
     wall_warmup = time() - wall_start_warmup
     sim_after_warmup = simulation.model.clock.time
     iter_after_warmup = simulation.model.clock.iteration
@@ -70,9 +82,17 @@ function measure_sypd!(simulation; warmup::Int=parse(Int, get(ENV, "BENCHMARK_WA
     @info @sprintf("[%s] Timed run: %d iterations starting at iter=%d, sim_t=%.3g s",
                    name, timed, iter_after_warmup, sim_after_warmup)
     simulation.stop_iteration = iter_after_warmup + timed
+    dt_start_timed = simulation.Δt
+    sync()
     wall_start_timed = time()
     run!(simulation)
+    sync()
     wall_timed = time() - wall_start_timed
+    dt_end_timed = simulation.Δt
+    # A timing taken on a NaN state is meaningless: record whether the state stayed finite.
+    state_finite = isfinite(simulation.model.clock.time) && isfinite(simulation.Δt) &&
+        (try isfinite(maximum(abs, simulation.model.velocities.u)) catch; true end)
+    state_finite || @warn "[$name] state is not finite after the timed window; timing invalid"
     sim_after_timed = simulation.model.clock.time
     iter_after_timed = simulation.model.clock.iteration
 
@@ -93,13 +113,31 @@ function measure_sypd!(simulation; warmup::Int=parse(Int, get(ENV, "BENCHMARK_WA
         String(CUDA.name(CUDA.device()))
     catch; "unknown"; end
 
+    deps = Pkg.dependencies()
+    pkginfo(pkgname) = begin
+        i = findfirst(d -> d.name == pkgname, collect(values(deps)))
+        i === nothing && return (version = "absent", tree_hash = "absent")
+        d = collect(values(deps))[i]
+        (version = string(d.version), tree_hash = string(something(d.tree_hash, "n/a")))
+    end
+    manifest_path = joinpath(dirname(Base.active_project()), "Manifest.toml")
+    manifest_sha256 = bytes2hex(open(SHA.sha256, manifest_path))
+
     result = (
         timestamp = string(now()),
         name = name,
+        variant = variant,
+        output_writers_attached = with_output ? writer_names : String[],
+        output_writers_defined = writer_names,
+        callbacks = callback_names,
+        timing_includes = with_output ?
+            "time steps + callbacks + attached output writers/checkpointer (no startup, no compile: excluded by warmup)" :
+            "time steps + callbacks only (writers/diagnostics cleared; no startup, no compile: excluded by warmup)",
         config = extra_config,
         hardware = (
             gpu = gpu_name,
             n_gpus = 1,
+            visible_gpus = (try length(CUDA.devices()) catch; -1 end),
             n_nodes = 1,
             slurm_jobid = get(ENV, "SLURM_JOB_ID", "n/a"),
             slurm_nodelist = get(ENV, "SLURM_JOB_NODELIST", "n/a"),
@@ -112,6 +150,10 @@ function measure_sypd!(simulation; warmup::Int=parse(Int, get(ENV, "BENCHMARK_WA
             iterations = iters_done,
             wall_seconds = wall_timed,
             mean_dt_seconds = mean_dt,
+            state_finite = state_finite,
+            dt_start_seconds = dt_start_timed,
+            dt_end_seconds = dt_end_timed,
+            sim_time_start_seconds = sim_after_warmup,
             sec_per_iter = sec_per_iter,
             sim_seconds = sim_seconds,
             sim_days = sim_seconds / 86400,
@@ -120,13 +162,17 @@ function measure_sypd!(simulation; warmup::Int=parse(Int, get(ENV, "BENCHMARK_WA
         ),
         versions = (
             julia = string(VERSION),
-            oceananigans = string(pkgversion(parentmodule(typeof(simulation.model)))),
+            oceananigans = pkginfo("Oceananigans"),
+            numericalearth = pkginfo("NumericalEarth"),
+            climaseaice = pkginfo("ClimaSeaIce"),
+            cuda = pkginfo("CUDA"),
+            manifest_sha256 = manifest_sha256,
         ),
     )
 
     runs_dir = joinpath(@__DIR__, "runs")
     mkpath(runs_dir)
-    outpath = joinpath(runs_dir, "$(name)_$(get(ENV, "SLURM_JOB_ID", "local")).json")
+    outpath = joinpath(runs_dir, "$(name)_$(variant)_$(get(ENV, "SLURM_JOB_ID", "local")).json")
     open(outpath, "w") do io
         _write_json(io, result); println(io)
     end

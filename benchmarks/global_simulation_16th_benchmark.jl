@@ -30,7 +30,7 @@ include(joinpath(@__DIR__, "sypd_harness.jl"))
 const Nx = parse(Int, get(ENV, "GLOBAL16_NX", "2160"))
 const Ny = parse(Int, get(ENV, "GLOBAL16_NY", "1080"))
 const Nz = parse(Int, get(ENV, "GLOBAL16_NZ", "60"))
-const dt_minutes = parse(Float64, get(ENV, "GLOBAL16_DT_MIN", "6"))
+const dt_minutes = parse(Float64, get(ENV, "GLOBAL16_DT_MIN", "15"))
 
 @info @sprintf("Global 1/6° benchmark config: tripolar %d×%d×%d at Δt=%g min", Nx, Ny, Nz, dt_minutes)
 
@@ -58,6 +58,23 @@ sea_ice    = NumericalEarth.sea_ice_simulation(grid, ocean)
 coupled    = NumericalEarth.OceanSeaIceModel(ocean, sea_ice; atmosphere)
 
 simulation = Simulation(coupled, Δt = dt_minutes * minutes)
+
+# Output writer + checkpointer as in listings/simple_global_simulation.jl,
+# attached only when BENCHMARK_WITH_OUTPUT=1 (the harness clears them otherwise).
+u, v, w = ocean.model.velocities
+ζ = ∂x(v) - ∂y(u)
+s = @at (Center, Center, Center) sqrt(u^2 + v^2)
+simulation.output_writers[:surface] = JLD2Writer(ocean.model, merge((; ζ, s, w), ocean.model.tracers),
+                                                 filename = "global_16th_benchmark_surface.jld2",
+                                                 indices = (:, :, grid.Nz),
+                                                 array_type = Array{Float32},
+                                                 schedule = TimeInterval(1days),
+                                                 overwrite_files = true)
+simulation.output_writers[:chk] = Checkpointer(ocean.model,
+                                               prefix = "global_16th_benchmark_checkpoint",
+                                               schedule = TimeInterval(10days),
+                                               cleanup = true,
+                                               overwrite_files = true)
 
 measure_sypd!(simulation; name="global_16th_tripolar",
               extra_config=(; Nx, Ny, Nz, dt_minutes,

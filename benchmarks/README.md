@@ -18,7 +18,10 @@ Each run produces a JSON summary at `benchmarks/runs/<name>_<jobid>.json`.
 ## Files
 
 - `sypd_harness.jl` — shared helper. Defines `measure_sypd!(simulation; ...)`.
-- `eady_les_benchmark.jl` — Sim 1 (paper config: 1000×1000×64, WENO(9), single H100).
+- `eady_les_benchmark.jl` — Sim 1 (paper config: 1024×1024×64, WENO(9), CFL 0.7, single H100).
+- `baroclinic_wave_benchmark.jl` — near-global baroclinic wave, one grid (`BAROCLINIC_GRID`, default tripolar).
+- `RESULTS-2026-11.md` — November 2026 re-measurement (hot path vs with output).
+- `BENCHMARK_WITH_OUTPUT=1` keeps the listing's output writers attached; default clears them.
 - `flow_past_headland_benchmark.jl` — Sim 3 (paper config: 384×128×64, WENO(9), single H100).
 - `global_simulation_benchmark.jl` — global ocean–sea-ice at the listing's 1° config (1440×560×40, single H100). Needs `ECCO_USERNAME` + `ECCO_WEBDAV_PASSWORD` env vars.
 - `runs/` — per-job JSON summaries (gitignored).
@@ -56,8 +59,8 @@ a single H100 (`--gres=gpu:1`).
 |---|---|---|
 | `BENCHMARK_WARMUP_ITERS` | 50 | iterations run untimed before measurement |
 | `BENCHMARK_TIMED_ITERS` | 200 | iterations measured |
-| `EADY_NX`, `EADY_NY`, `EADY_NZ` | 1000, 1000, 64 | Eady grid |
-| `EADY_LX`, `EADY_LZ` | 4000, 128 (m) | Eady domain |
+| `EADY_NX`, `EADY_NY`, `EADY_NZ` | 1024, 1024, 64 | Eady grid |
+| `EADY_LX`, `EADY_LZ` | 4096, 128 (m) | Eady domain |
 | `EADY_WENO` | 9 | Eady advection order |
 | `HEADLAND_NZ` | 64 | Headland vertical resolution (grid scales 6Nz × 2Nz × Nz) |
 | `GLOBAL_NX`, `GLOBAL_NY`, `GLOBAL_NZ` | 1440, 560, 40 | global grid |
