@@ -163,13 +163,13 @@ for Re in [Inf]
     simulation.output_writers[:jld2] = JLD2Writer(model, outputs,
                                                   schedule = TimeInterval(2),
                                                   filename = prefix * "_fields.jld2",
-                                                  overwrite_existing = true,
+                                                  overwrite_files = true,
                                                   with_halos = true)
 
     simulation.output_writers[:drag] = JLD2Writer(model, (; drag_force),
                                                   schedule = TimeInterval(0.1),
                                                   filename = prefix * "_drag.jld2",
-                                                  overwrite_existing = true,
+                                                  overwrite_files = true,
                                                   with_halos = true)
 
     include(joinpath(@__DIR__, "_smoke_prelude.jl")); smoke_test_simulation!(simulation)

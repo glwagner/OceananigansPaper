@@ -60,13 +60,13 @@ writer = JLD2Writer(ocean.model, outputs,
                     indices = (:, :, grid.Nz),
                     array_type = Array{Float32},
                     schedule = TimeInterval(1days),
-                    overwrite_existing = true)
+                    overwrite_files = true)
 
 checkpointer = Checkpointer(ocean.model,
                             prefix = "simple_global_simulation_checkpoint",
                             schedule = TimeInterval(10days),
                             cleanup = true,
-                            overwrite_existing = true)
+                            overwrite_files = true)
 
 simulation.output_writers[:surface] = writer
 simulation.output_writers[:chk] = checkpointer

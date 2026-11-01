@@ -66,7 +66,7 @@ xy = JLD2Writer(model, outputs,
                 filename = "eady_les.jld2",
                 schedule = TimeInterval(10minutes),
                 indices = (:, :, Nz),
-                overwrite_existing = true)
+                overwrite_files = true)
 
 simulation.output_writers[:xy] = xy
 

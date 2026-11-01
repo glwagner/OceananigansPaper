@@ -41,7 +41,7 @@ output_writer = JLD2Writer(model, (; ρ, T),
                            filename = "cabbeling",
                            schedule = TimeInterval(10),
                            #schedule = TimeInterval(1),
-                           overwrite_existing = true)
+                           overwrite_files = true)
                                         
 simulation.output_writers[:jld2] = output_writer
 

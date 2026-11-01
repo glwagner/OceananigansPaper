@@ -107,7 +107,7 @@ ow = JLD2Writer(model, fields,
                 filename = filename * ".jld2",
                 indices = (:, :, grid.Nz),
                 schedule = TimeInterval(0.5days),
-                overwrite_existing = true)
+                overwrite_files = true)
 
 simulation.output_writers[:surface] = ow
 

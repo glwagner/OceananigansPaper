@@ -20,7 +20,7 @@ U₂ = 0.1 # m/s
 @inline U(x, y, z, t, p) = p.U₂ * sin(2π * t / p.T₂)
 @inline U(y, z, t, p) = U(zero(y), y, z, t, p)
 
-open_bc = OpenBoundaryCondition(U; parameters=(; U₂, T₂),
+open_bc = NormalFlowBoundaryCondition(U; parameters=(; U₂, T₂),
                                    scheme = PerturbationAdvection(inflow_timescale = 2minutes, outflow_timescale = 2minutes))
 
 u_bcs = FieldBoundaryConditions(east = open_bc, west = open_bc)
@@ -75,18 +75,18 @@ xy_writer = JLD2Writer(model, outputs,
                        indices = (:, :, grid.Nz),
                        schedule = TimeInterval(10minutes),
                        filename = prefix * "_xy.jld2",
-                       overwrite_existing = true)
+                       overwrite_files = true)
 
 xz_writer = JLD2Writer(model, outputs,
                        indices = (:, grid.Ny÷2, :),
                        schedule = TimeInterval(10minutes),
                        filename = prefix * "_xz.jld2",
-                       overwrite_existing = true)
+                       overwrite_files = true)
 
 xyz_writer = JLD2Writer(model, outputs,
                         schedule = TimeInterval(20minutes),
                         filename = prefix * "_xyz.jld2",
-                        overwrite_existing = true)
+                        overwrite_files = true)
 
 simulation.output_writers[:xy] = xy_writer
 simulation.output_writers[:xz] = xz_writer

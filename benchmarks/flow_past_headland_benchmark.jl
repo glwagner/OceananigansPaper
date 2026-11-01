@@ -27,7 +27,7 @@ U₂ = 0.1
 @inline U(x, y, z, t, p) = p.U₂ * sin(2π * t / p.T₂)
 @inline U(y, z, t, p) = U(zero(y), y, z, t, p)
 
-open_bc = OpenBoundaryCondition(U; parameters=(; U₂, T₂),
+open_bc = NormalFlowBoundaryCondition(U; parameters=(; U₂, T₂),
     scheme = PerturbationAdvection(inflow_timescale=2minutes, outflow_timescale=2minutes))
 
 u_bcs = FieldBoundaryConditions(east=open_bc, west=open_bc)
