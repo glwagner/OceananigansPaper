@@ -49,14 +49,17 @@ Tᵢ(λ, φ, z) = 30 * (1 - tanh((abs(φ) - 45) / 8)) / 2 + rand()
 Sᵢ(λ, φ, z) = 28 - 5e-3 * z + rand()
 set!(model, T=Tᵢ, S=Sᵢ)
 
-simulation = Simulation(model, Δt=2minutes, stop_time=180days)
+# BAROCLINIC_DT (s): the paper's 2 min blew up on the lat-lon grid at ≈ 92 days (job 7284).
+Δt = parse(Float64, get(ENV, "BAROCLINIC_DT", "120"))
+simulation = Simulation(model; Δt, stop_time=180days)
 
 wall = Ref(time_ns())
 function progress(sim)
     u, v, w = sim.model.velocities
     umax = maximum(abs, u)
-    @info @sprintf("iter %d, t = %s, max|u| = %.3e, max T = %.2f, wall %s", iteration(sim), prettytime(sim),
-                   umax, maximum(sim.model.tracers.T), prettytime(1e-9 * (time_ns() - wall[])))
+    imax = argmax(abs.(Array(interior(u))))
+    @info @sprintf("iter %d, t = %s, max|u| = %.3e at %s, max T = %.2f, wall %s", iteration(sim), prettytime(sim),
+                   umax, string(Tuple(imax)),maximum(sim.model.tracers.T), prettytime(1e-9 * (time_ns() - wall[])))
     isfinite(umax) || error("non-finite velocity")
     wall[] = time_ns()
 end

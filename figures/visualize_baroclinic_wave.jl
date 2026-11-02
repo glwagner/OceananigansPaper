@@ -1,7 +1,7 @@
 using Oceananigans
 using Oceananigans.Units
 using CUDA
-using GLMakie
+using CairoMakie
 using Printf
 
 function geographic2cartesian(λ, φ, r=1)
@@ -173,6 +173,14 @@ rowgap!(fig.layout, 2, Relative(-0.2))
 colgap!(fig.layout, 1, Relative(-0.05))
 colgap!(fig.layout, 2, Relative(-0.05))
 
+@info "snapshot" n[] times[n[]] / day extrema(filter(isfinite, ζ1n[])) extrema(filter(isfinite, T1n[]))
 save("baroclinic_wave.png", fig)
 
-display(fig)
+# Animation (regen): every BAROCLINIC_FRAME_STRIDE-th half-day frame, with a day counter.
+if haskey(ENV, "BAROCLINIC_FRAME_STRIDE")
+    Label(fig[3, 1:3], title, fontsize=24, tellwidth=false)
+    record(fig, "baroclinic_wave.mp4", 1:parse(Int, ENV["BAROCLINIC_FRAME_STRIDE"]):Nt, framerate=24) do nn
+        @info "frame $nn of $Nt"
+        n[] = nn
+    end
+end

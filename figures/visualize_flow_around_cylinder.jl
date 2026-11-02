@@ -1,5 +1,6 @@
 using Oceananigans
-using GLMakie
+using Oceananigans.Units: Time
+using CairoMakie
 
 fig = Figure(size=(1110, 570))
 ax1 = Axis(fig[1, 1], aspect=3, xlabel="x", ylabel="y", xaxisposition=:top)
@@ -9,11 +10,11 @@ ax3 = Axis(fig[3, 1], aspect=3, xlabel="x", ylabel="y")
 
 hidexdecorations!(ax2)
 
-n = Observable(1)
+n = Observable(200.0) # simulation time; the DNS and LES files have different output times
 
-filename1 = "flow_around_cylinder_dns_Re100_Ny512_fields.jld2"
-filename2 = "flow_around_cylinder_dns_Re1000_Ny2048_fields.jld2"
-filename3 = "flow_around_cylinder_les_ReInf_Ny2048_fields.jld2"
+filename1 = get(ENV, "CYLINDER_FILE1", "flow_around_cylinder_dns_Re100_Ny512_fields.jld2")
+filename2 = get(ENV, "CYLINDER_FILE2", "flow_around_cylinder_dns_Re1000_Ny2048_fields.jld2")
+filename3 = get(ENV, "CYLINDER_FILE3", "flow_around_cylinder_les_ReInf_Ny2048_fields.jld2")
 
 ut1 = FieldTimeSeries(filename1, "u")
 vt1 = FieldTimeSeries(filename1, "v")
@@ -35,20 +36,20 @@ v3 = YFaceField(vt3.grid)
 ζ3 = Field(∂x(v3) - ∂y(u3))
 
 ζ1n = @lift begin
-    parent(u1) .= parent(ut1[$n])
-    parent(v1) .= parent(vt1[$n])
+    parent(u1) .= parent(ut1[Time($n)])
+    parent(v1) .= parent(vt1[Time($n)])
     compute!(ζ1)
 end
 
 ζ2n = @lift begin
-    parent(u2) .= parent(ut2[$n])
-    parent(v2) .= parent(vt2[$n])
+    parent(u2) .= parent(ut2[Time($n)])
+    parent(v2) .= parent(vt2[Time($n)])
     compute!(ζ2)
 end
 
 ζ3n = @lift begin
-    parent(u3) .= parent(ut3[$n])
-    parent(v3) .= parent(vt3[$n])
+    parent(u3) .= parent(ut3[Time($n)])
+    parent(v3) .= parent(vt3[Time($n)])
     compute!(ζ3)
 end
 
@@ -94,11 +95,11 @@ xlims!(ax3, -3, 21)
 #rowsize!(fig.layout, 2, Relative(0.2))
 #colsize!(fig.layout, 2, Relative(0.2))
 
-text!(ax1, 0.01, 0.95, align=(:left, :top), space=:relative, text="DNS (Re = 50)")
+text!(ax1, 0.01, 0.95, align=(:left, :top), space=:relative, text="DNS (Re = 100)")
 text!(ax2, 0.01, 0.95, align=(:left, :top), space=:relative, text="DNS (Re = 1000)")
 text!(ax3, 0.01, 0.95, align=(:left, :top), space=:relative, text="LES (Re → ∞)")
 
-# title = @lift string("Vorticity at t = ", t[$n])
+# title = @lift string("Vorticity at t = ", t[Time($n)])
 # Label(fig[1, 1], title, tellheight=true, tellwidth=false)
 
 #hidexdecorations!(ax1)
@@ -107,6 +108,7 @@ text!(ax3, 0.01, 0.95, align=(:left, :top), space=:relative, text="LES (Re → �
 #     n[] = nn
 # end
 
-n[] = 101 #length(ut1)
-display(fig)
+n[] = 200.0
+@info "cylinder snapshot t = 200" extrema(interior(ζ1n[])) extrema(interior(ζ2n[])) extrema(interior(ζ3n[]))
+save("flow_around_cylinder.png", fig, px_per_unit=2)
 

@@ -1,5 +1,5 @@
 using Oceananigans
-using GLMakie
+using CairoMakie
 
 xyfilename = "eady_les_1024_64_xyN.jld2"
 ζt = FieldTimeSeries(xyfilename, "ζ")
@@ -13,7 +13,7 @@ fig = Figure(size=(1260, 1290))
 aspect = 1
 xlabel = "x (km)"
 ylabel = "y (km)"
-ticks = [-2, -1, 0, 1, 2]
+ticks = [0, 1, 2, 3, 4] # paper listing domain is x, y ∈ (0, 4096) m
 #xticks = yticks = (string.(ticks), 1e3 .* ticks)
 xticks = yticks = (1e3 .* ticks, string.(ticks))
 axζ1 = Axis(fig[1, 1]; aspect, xlabel, ylabel, xticks, yticks)
@@ -61,6 +61,7 @@ heatmap!(axζ4, ζ4, colorrange=ζlims, colormap=ζmap)
 
 display(fig)
 
+t = ζt.times
 @show prettytime(t[n1])
 @show prettytime(t[n2])
 @show prettytime(t[n3])

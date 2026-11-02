@@ -1,12 +1,14 @@
 using Oceananigans
-using GLMakie
+using Oceananigans.Units
+using CairoMakie
 
 filename = "random_topography_internal_tide.jld2"
 wt = FieldTimeSeries(filename, "w")
 Nt = length(wt)
 
 T₂ = 12.421hours # period of M₂ tide constituent
-_, idx = findmin(abs.(wt.times .- 8T₂))
+_, idx = findmin(abs.(wt.times .- 16T₂)) # caption: "after 16 tidal periods" (was 8T₂)
+@info "snapshot" wt.times[idx] / T₂ all(isfinite, interior(wt)) maximum(abs, interior(wt[idx]))
 
 x, _, z = nodes(wt)
 

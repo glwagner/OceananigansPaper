@@ -14,7 +14,7 @@ function smoke_test_simulation!(simulation; iters::Int=10)
     hook = get(ENV, "OCEANANIGANS_PAPER_REGEN_HOOK", "")
     if !isempty(hook)
         Base.include(Main, hook)
-        Base.invokelatest(Main.regen_hook!, simulation)
+        Base.invokelatest(sim -> Main.regen_hook!(sim), simulation)
     end
     if get(ENV, "OCEANANIGANS_PAPER_SMOKE", "0") == "1"
         n = parse(Int, get(ENV, "OCEANANIGANS_PAPER_SMOKE_ITERS", string(iters)))
