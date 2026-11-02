@@ -11,7 +11,7 @@ using Oceananigans.TurbulenceClosures: AbstractScalarDiffusivity, VerticalFormul
 using Oceananigans.BuoyancyFormulations: ∂z_b
 using Oceananigans.Operators: ℑxᶜᵃᵃ, ℑyᵃᶜᵃ, ∂zᶠᶜᶠ, ∂zᶜᶠᶠ
 using Oceananigans.Utils: launch!
-using KernelAbstractions: @kernel, @index
+using Oceananigans.Architectures.KA: @kernel, @index # KernelAbstractions is not a direct dep of the paper env
 using CUDA, Printf
 struct PacanowskiPhilanderVerticalDiffusivity{TD, FT} <: AbstractScalarDiffusivity{TD, VerticalFormulation, 1}
     ν₀ :: FT  # Background viscosity
