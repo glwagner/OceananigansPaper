@@ -15,11 +15,18 @@ H, L = 256meters, 1024meters
 x, y, z = (-3L, 3L), (-L, L), (-H, 0)
 Nz = parse(Int, get(ENV, "HEADLAND_NZ", "64"))
 
-grid = RectilinearGrid(GPU(); size=(6Nz, 2Nz, Nz), halo=(6, 6, 6),
-                       x, y, z, topology=(Bounded, Bounded, Bounded))
+underlying_grid = RectilinearGrid(GPU(); size=(6Nz, 2Nz, Nz), halo=(6, 6, 6),
+                                  x, y, z, topology=(Bounded, Bounded, Bounded))
 
 wedge(x, y) = -H * (1 + (y + abs(x)) / δ)
-grid = ImmersedBoundaryGrid(grid, GridFittedBottom(wedge))
+grid = ImmersedBoundaryGrid(underlying_grid, GridFittedBottom(wedge))
+
+# As in the listing: CG pressure solver preconditioned by FFT. The default FFT solver
+# ignores the surface-piercing headland and blows up (~150 steps; job 7221 vs 7222).
+using Oceananigans.Models.NonhydrostaticModels: ConjugateGradientPoissonSolver
+using Oceananigans.Solvers: FFTBasedPoissonSolver
+preconditioner = FFTBasedPoissonSolver(underlying_grid)
+pressure_solver = ConjugateGradientPoissonSolver(grid; maxiter=20, reltol=1e-7, abstol=1e-7, preconditioner)
 
 T₂ = 12.421hours
 U₂ = 0.1
@@ -40,7 +47,7 @@ T_bcs = FieldBoundaryConditions(east=ambient_temperature_bc, west=ambient_temper
 ambient_salinity_bc = ValueBoundaryCondition(32)
 S_bcs = FieldBoundaryConditions(east=ambient_salinity_bc, west=ambient_salinity_bc)
 
-model = NonhydrostaticModel(grid; tracers=(:T, :S),
+model = NonhydrostaticModel(grid; tracers=(:T, :S), pressure_solver,
                             buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState()),
                             advection = WENO(order=9), coriolis=FPlane(latitude=47.5),
                             boundary_conditions = (; T=T_bcs, u=u_bcs, S=S_bcs))
@@ -50,9 +57,9 @@ set!(model, T=Tᵢ, S=32, u=U(0, 0, 0, 0, (; U₂, T₂)))
 
 const Δt_seconds = parse(Float64, get(ENV, "HEADLAND_DT", "5"))
 simulation = Simulation(model, Δt=Δt_seconds)
-# Fixed Δt for the benchmark — adaptive wizard drives Δt to NaN once
-# velocities develop. The listing's initial Δt=5 s is representative for
-# the paper resolution + 0.1 m/s tidal forcing.
+# Same adaptive time stepping as the listing (cfl = 0.7). The earlier "wizard drives
+# Δt to NaN" was the FFT pressure solver blowing up, not the wizard.
+conjure_time_step_wizard!(simulation, cfl=0.7)
 
 # Output writers from listings/flow_past_headland.jl, attached only when
 # BENCHMARK_WITH_OUTPUT=1 (the harness clears them otherwise).
@@ -75,4 +82,6 @@ simulation.output_writers[:xyz] = JLD2Writer(model, outputs,
                                              filename = prefix * "_xyz.jld2", overwrite_files = true)
 
 measure_sypd!(simulation; name="flow_past_headland",
-              extra_config=(; Nz, weno_order=9, dt_seconds=Δt_seconds, U₂, T₂_seconds=Float64(T₂)))
+              extra_config=(; Nz, weno_order=9, initial_dt_seconds=Δt_seconds, dt_policy="wizard cfl=0.7",
+                            pressure_solver="CG(maxiter=20, tol=1e-7) + FFT preconditioner",
+                            U₂, T₂_seconds=Float64(T₂)))

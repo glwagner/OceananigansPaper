@@ -8,11 +8,19 @@ H, L = 256meters, 1024meters
 x, y, z = (-3L, 3L), (-L, L), (-H, 0)
 Nz = 64
 
-grid = RectilinearGrid(GPU(); size=(6Nz, 2Nz, Nz), halo=(6, 6, 6),
-                       x, y, z, topology=(Bounded, Bounded, Bounded))
+underlying_grid = RectilinearGrid(GPU(); size=(6Nz, 2Nz, Nz), halo=(6, 6, 6),
+                                  x, y, z, topology=(Bounded, Bounded, Bounded))
 
 wedge(x, y) = -H *(1 + (y + abs(x)) / δ)
-grid = ImmersedBoundaryGrid(grid, GridFittedBottom(wedge))
+grid = ImmersedBoundaryGrid(underlying_grid, GridFittedBottom(wedge))
+
+# The default FFT pressure solver ignores the immersed headland, which reaches the
+# surface; with it this setup blows up within ~150 steps. A conjugate-gradient solver
+# preconditioned by the FFT solver enforces no flow through the headland.
+using Oceananigans.Models.NonhydrostaticModels: ConjugateGradientPoissonSolver
+using Oceananigans.Solvers: FFTBasedPoissonSolver
+preconditioner = FFTBasedPoissonSolver(underlying_grid)
+pressure_solver = ConjugateGradientPoissonSolver(grid; maxiter=20, reltol=1e-7, abstol=1e-7, preconditioner)
 
 T₂ = 12.421hours
 U₂ = 0.1 # m/s
@@ -33,7 +41,7 @@ T_bcs = FieldBoundaryConditions(east = ambient_temperature_bc, west = ambient_te
 ambient_salinity_bc = ValueBoundaryCondition(32)
 S_bcs = FieldBoundaryConditions(east = ambient_salinity_bc, west = ambient_salinity_bc)
 
-model = NonhydrostaticModel(grid; tracers = (:T, :S),
+model = NonhydrostaticModel(grid; tracers = (:T, :S), pressure_solver,
                               buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState()),
                               advection = WENO(order=9), coriolis = FPlane(latitude=47.5),
                               boundary_conditions = (; T=T_bcs, u = u_bcs, S = S_bcs))
