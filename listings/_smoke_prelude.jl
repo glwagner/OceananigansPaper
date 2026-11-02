@@ -9,6 +9,13 @@ no-op and the listing behaves exactly as in the paper.
 Optional: `OCEANANIGANS_PAPER_SMOKE_ITERS` (default 10) sets the iteration cap.
 """
 function smoke_test_simulation!(simulation; iters::Int=10)
+    # Figure regeneration (figures/regen): an optional hook file defining
+    # `regen_hook!(simulation)` adds dense animation output / adjusts stop_time.
+    hook = get(ENV, "OCEANANIGANS_PAPER_REGEN_HOOK", "")
+    if !isempty(hook)
+        Base.include(Main, hook)
+        Base.invokelatest(Main.regen_hook!, simulation)
+    end
     if get(ENV, "OCEANANIGANS_PAPER_SMOKE", "0") == "1"
         n = parse(Int, get(ENV, "OCEANANIGANS_PAPER_SMOKE_ITERS", string(iters)))
         target = simulation.model.clock.iteration + n
