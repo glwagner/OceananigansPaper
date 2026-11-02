@@ -42,12 +42,12 @@ extrapolated Δt was **not** run.
 
 | Claim | Variant | Job | Grid / physics | Δt policy | Warmup / timed iters | Simulated in timed window | s / step | SDPD measured (at Δt) | Extrapolated to paper Δt | Paper |
 |---|---|---|---|---|---|---|---|---|---|---|
-| (a) Eady LES, L677–678 | hot path | 7171 | 1024×1024×64, 4096 m × 4096 m × 128 m (Δx = 4 m, Δz = 2 m), WENO(9), Nonhydrostatic, f-plane, background shear Ri = 1 | wizard CFL 0.7, max Δt = 21.87 s (see note a) | 20000 / 1000 | 0.242 d (t ≈ 5.0 → 5.2 d) | **0.178** | **117** (mean Δt 20.89 s) | 91 SDPD at 16.2 s | 0.84 s/step, 19.2 SDPD, Δt 16.2 s |
-| (a) Eady LES | with output | 7172 | same | same | 20000 / 1000 | 0.239 d | **0.228** | **91** (mean Δt 20.68 s) | 71 SDPD at 16.2 s | — |
+| (a) Eady LES, L677–678 — **N² = 1e-6, superseded (paper: 1e-7)** | hot path | 7171 | 1024×1024×64, 4096 m × 4096 m × 128 m (Δx = 4 m, Δz = 2 m), WENO(9), Nonhydrostatic, f-plane, background shear Ri = 1 | wizard CFL 0.7, max Δt = 21.87 s (see note a) | 20000 / 1000 | 0.242 d (t ≈ 5.0 → 5.2 d) | **0.178** | **117** (mean Δt 20.89 s) | 91 SDPD at 16.2 s | 0.84 s/step, 19.2 SDPD, Δt 16.2 s |
+| (a) Eady LES — **N² = 1e-6, superseded** | with output | 7172 | same | same | 20000 / 1000 | 0.239 d | **0.228** | **91** (mean Δt 20.68 s) | 71 SDPD at 16.2 s | — |
 | (b) Headland, L753/754 (commented) | hot path | 7179 | 384×128×64 IBG wedge, WENO(9), TEOS10, NormalFlow open BCs + PerturbationAdvection | fixed Δt = 1 s (see note b) | 50 / 1440 | 24 min | **0.0688** | **14.5** (0.61 sim d / h) | 72.7 SDPD = 3.0 sim d/h at 5 s | ~5.7 sim d/h at Δt = 5 s |
 | (b) Headland | with output | 7178 | same, plus xy/xz (10 min) and xyz (20 min) JLD2 writers | same | 50 / 1440 | 24 min | **0.0696** | **14.4** | 71.9 SDPD = 3.0 sim d/h at 5 s | — |
-| (c) Baroclinic wave, L1039 | hot path | 7175 | Tripolar 180×85×10 (2°) IBG with two cylindrical isles, WENOVectorInvariant(9), WENO(7), TEOS10, SplitExplicit 60 substeps | fixed Δt = 300 s (see note c) | 100 / 2880 | 10 d | **0.00118** | **254 000** (697 SYPD) | 1394 SYPD at 600 s | "single H100" (no number) |
-| (c) Baroclinic wave | with output | 7176 | same, plus surface ζ, T, ∇T writer every 0.5 d (20 writes) | same | 100 / 2880 | 10 d | **0.00138** | **217 000** (593 SYPD) | 1186 SYPD at 600 s | — |
+| (c) Baroclinic wave, L1039 — **NON-PAPER config (2°, tripolar); paper is ¼° lat-lon, Δt = 2 min** | hot path | 7175 | Tripolar 180×85×10 (2°) IBG with two cylindrical isles, WENOVectorInvariant(9), WENO(7), TEOS10, SplitExplicit 60 substeps | fixed Δt = 300 s (see note c) | 100 / 2880 | 10 d | **0.00118** | **254 000** (697 SYPD) | 1394 SYPD at 600 s | "single H100" (no number) |
+| (c) Baroclinic wave — **NON-PAPER (2°)** | with output | 7176 | same, plus surface ζ, T, ∇T writer every 0.5 d (20 writes) | same | 100 / 2880 | 10 d | **0.00138** | **217 000** (593 SYPD) | 1186 SYPD at 600 s | — |
 | (d) Global 1/6°, L1101/1153 | both | — | 2160×1080×60 tripolar ocean + sea ice, JRA55 | Δt 15 min | — | — | **not measured** | — | — | 1.9 SYPD |
 
 ## Notes
