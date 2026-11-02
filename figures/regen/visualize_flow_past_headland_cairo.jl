@@ -24,10 +24,15 @@ xc, yc, zc = nodes(Tt[1])
 xq, yq, zq = nodes(qt[1])
 Ni = findlast(x -> x ≤ 1496, xc)
 
-masked(f) = (g = deepcopy(f); mask_immersed_field!(g, NaN); g)
+# Mask cells inside the headland (GridFittedBottom: solid where z ≤ wedge(x, y)). mask_immersed_field! fails on
+# fields loaded from file (no halo-fill BCs), so mask by geometry.
+solid(x, y, z) = z ≤ wedge(x, y)
+umask = [solid(x, y, z) for x in xu[1:Ni], y in yu, z in zu]
+Tmask = [solid(x, y, z) for x in xc[1:Ni], y in yc, z in zc]
+masked(a, m) = (b = copy(a); b[m] .= NaN; b)
 n = Observable(ns)
-u_plt = @lift interior(masked(ut[$n]), 1:Ni, :, :)
-T_plt = @lift interior(masked(Tt[$n]), 1:Ni, :, :)
+u_plt = @lift masked(interior(ut[$n], 1:Ni, :, :), umask)
+T_plt = @lift masked(interior(Tt[$n], 1:Ni, :, :), Tmask)
 q_plt = @lift interior(qt[$n], 1:Ni, :, :)
 
 xb = range(-3072, 1496, length=300); yb = range(-1024, 1024, length=200)
