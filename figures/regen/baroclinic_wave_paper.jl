@@ -51,7 +51,11 @@ set!(model, T=Tᵢ, S=Sᵢ)
 
 # BAROCLINIC_DT (s): the paper's 2 min blew up on the lat-lon grid at ≈ 92 days (job 7284).
 Δt = parse(Float64, get(ENV, "BAROCLINIC_DT", "120"))
-simulation = Simulation(model; Δt, stop_time=180days)
+# Δt = 1 min only delayed it to ≈ 110 days (job 7303): max|u| grows to ~10 m/s in the ±45° surface jets and T
+# overshoots its initial maximum after ≈ 70 days, independent of Δt. BAROCLINIC_STOP_DAYS shortens the run.
+stop_time = parse(Float64, get(ENV, "BAROCLINIC_STOP_DAYS", "180")) * days
+output_interval = parse(Float64, get(ENV, "BAROCLINIC_OUTPUT_DAYS", "0.5")) * days
+simulation = Simulation(model; Δt, stop_time)
 
 wall = Ref(time_ns())
 function progress(sim)
@@ -72,6 +76,6 @@ T = model.tracers.T
 simulation.output_writers[:surface] = JLD2Writer(model, (; ζ, T, ∇T),
                                                  filename = "baroclinic_wave_$(grid_type)_4.jld2",
                                                  indices = (:, :, grid.Nz),
-                                                 schedule = TimeInterval(0.5days),
+                                                 schedule = TimeInterval(output_interval),
                                                  overwrite_files = true)
 run!(simulation)

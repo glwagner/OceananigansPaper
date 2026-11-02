@@ -35,7 +35,7 @@ axT3 = Axis3(fig[2, 3]; kw...)
 
 #slider = Slider(fig[3, 1:3], range=1:Nt, startvalue=1)
 #n = slider.value
-n = Observable(361)
+n = Observable(parse(Int, get(ENV, "BAROCLINIC_SNAPSHOT_FRAME", "361")))
 
 filename1 = "baroclinic_wave_lat_lon_4"
 filename2 = "baroclinic_wave_tripolar_4"
