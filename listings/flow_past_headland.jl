@@ -8,19 +8,23 @@ H, L = 256meters, 1024meters
 x, y, z = (-3L, 3L), (-L, L), (-H, 0)
 Nz = 64
 
-underlying_grid = RectilinearGrid(GPU(); size=(6Nz, 2Nz, Nz), halo=(6, 6, 6),
-                                  x, y, z, topology=(Bounded, Bounded, Bounded))
+grid_kwargs = (; size=(6Nz, 2Nz, Nz), halo=(6, 6, 6), x, y, z, topology=(Bounded, Bounded, Bounded))
+underlying_grid = RectilinearGrid(GPU(); grid_kwargs...)
 
 wedge(x, y) = -H *(1 + (y + abs(x)) / δ)
 grid = ImmersedBoundaryGrid(underlying_grid, GridFittedBottom(wedge))
 
 # The default FFT pressure solver ignores the immersed headland, which reaches the
 # surface; with it this setup blows up within ~150 steps. A conjugate-gradient solver
-# preconditioned by the FFT solver enforces no flow through the headland.
+# preconditioned by a single-precision FFT solver enforces no flow through the headland.
 using Oceananigans.Models.NonhydrostaticModels: ConjugateGradientPoissonSolver
 using Oceananigans.Solvers: FFTBasedPoissonSolver
-preconditioner = FFTBasedPoissonSolver(underlying_grid)
-pressure_solver = ConjugateGradientPoissonSolver(grid; maxiter=20, reltol=1e-7, abstol=1e-7, preconditioner)
+preconditioner = FFTBasedPoissonSolver(RectilinearGrid(GPU(), Float32; grid_kwargs...))
+pressure_solver = ConjugateGradientPoissonSolver(grid; maxiter=10, reltol=1e-7, abstol=1e-7, preconditioner)
+
+# Reduce WENO to first-order upwind (not Centered(2)) next to the open boundaries;
+# otherwise PerturbationAdvection outflow develops spurious exit velocities (Oceananigans#5232).
+advection = WENO(order=9, minimum_buffer_upwind_order=1)
 
 T₂ = 12.421hours
 U₂ = 0.1 # m/s
@@ -43,7 +47,7 @@ S_bcs = FieldBoundaryConditions(east = ambient_salinity_bc, west = ambient_salin
 
 model = NonhydrostaticModel(grid; tracers = (:T, :S), pressure_solver,
                               buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState()),
-                              advection = WENO(order=9), coriolis = FPlane(latitude=47.5),
+                              advection, coriolis = FPlane(latitude=47.5),
                               boundary_conditions = (; T=T_bcs, u = u_bcs, S = S_bcs))
 
 Tᵢ(x, y, z) = ambient_temperature(x, y, z, 0, H)

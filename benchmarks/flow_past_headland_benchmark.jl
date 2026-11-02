@@ -15,8 +15,8 @@ H, L = 256meters, 1024meters
 x, y, z = (-3L, 3L), (-L, L), (-H, 0)
 Nz = parse(Int, get(ENV, "HEADLAND_NZ", "64"))
 
-underlying_grid = RectilinearGrid(GPU(); size=(6Nz, 2Nz, Nz), halo=(6, 6, 6),
-                                  x, y, z, topology=(Bounded, Bounded, Bounded))
+grid_kwargs = (; size=(6Nz, 2Nz, Nz), halo=(6, 6, 6), x, y, z, topology=(Bounded, Bounded, Bounded))
+underlying_grid = RectilinearGrid(GPU(); grid_kwargs...)
 
 wedge(x, y) = -H * (1 + (y + abs(x)) / δ)
 grid = ImmersedBoundaryGrid(underlying_grid, GridFittedBottom(wedge))
@@ -25,8 +25,8 @@ grid = ImmersedBoundaryGrid(underlying_grid, GridFittedBottom(wedge))
 # ignores the surface-piercing headland and blows up (~150 steps; job 7221 vs 7222).
 using Oceananigans.Models.NonhydrostaticModels: ConjugateGradientPoissonSolver
 using Oceananigans.Solvers: FFTBasedPoissonSolver
-preconditioner = FFTBasedPoissonSolver(underlying_grid)
-pressure_solver = ConjugateGradientPoissonSolver(grid; maxiter=20, reltol=1e-7, abstol=1e-7, preconditioner)
+preconditioner = FFTBasedPoissonSolver(RectilinearGrid(GPU(), Float32; grid_kwargs...))
+pressure_solver = ConjugateGradientPoissonSolver(grid; maxiter=10, reltol=1e-7, abstol=1e-7, preconditioner)
 
 T₂ = 12.421hours
 U₂ = 0.1
@@ -49,7 +49,7 @@ S_bcs = FieldBoundaryConditions(east=ambient_salinity_bc, west=ambient_salinity_
 
 model = NonhydrostaticModel(grid; tracers=(:T, :S), pressure_solver,
                             buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState()),
-                            advection = WENO(order=9), coriolis=FPlane(latitude=47.5),
+                            advection = WENO(order=9, minimum_buffer_upwind_order=1), coriolis=FPlane(latitude=47.5),
                             boundary_conditions = (; T=T_bcs, u=u_bcs, S=S_bcs))
 
 Tᵢ(x, y, z) = ambient_temperature(x, y, z, 0, H)
@@ -83,5 +83,6 @@ simulation.output_writers[:xyz] = JLD2Writer(model, outputs,
 
 measure_sypd!(simulation; name="flow_past_headland",
               extra_config=(; Nz, weno_order=9, initial_dt_seconds=Δt_seconds, dt_policy="wizard cfl=0.7",
-                            pressure_solver="CG(maxiter=20, tol=1e-7) + FFT preconditioner",
+                            pressure_solver="CG(maxiter=10, tol=1e-7) + Float32 FFT preconditioner",
+                            advection="WENO(order=9, minimum_buffer_upwind_order=1)",
                             U₂, T₂_seconds=Float64(T₂)))
