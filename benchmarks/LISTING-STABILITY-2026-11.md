@@ -6,6 +6,11 @@ probe log. No fix is applied yet; no re-timing done. Probe scripts:
 `~/ocepaper-smoke-runs/probes/`, logs `~/ocepaper-smoke-runs/logs/pr-*-<job>.log`.
 
 ## Eady LES
+* **N² decision (Greg, 2026-11-03): N² = 1e-6** in listings/eady_les.jl and the benchmark (EADY_N2 default),
+  Λ = 1e-3, max U = 0.128 m/s, Δt₀ = 21.9 s (commit 55edfbe). Re-run 7379 (20 d, 5.6 H100-h): 1e-6 does
+  **not** reproduce the caption's timing either. At 4.6 d and 6 d the surface shows only sub-100 m secondary
+  instability streaks, at 7.7 d zonal filaments, and km-scale eddies with fronts appear only by 20 d.
+  See figures/REGEN-2026-11.md.
 * Measured (job 7195): at t = 0 `cell_advection_timescale(model)` = 31.50 s, equal to
   Δx / (Λ (Lz − Δz/2)). In Oceananigans 0.116.1 the wizard **does** include the background flow
   (`total_velocities` = model + background velocities, `nonhydrostatic_model.jl:378`).

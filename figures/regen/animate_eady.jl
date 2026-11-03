@@ -19,7 +19,7 @@ Colorbar(fig[0, 1], hm; ticks=(1e-4 .* normed, string.(normed)), vertical=false,
          label="Rossby number, ζ/f", width=Relative(0.9))
 text!(ax, 0.02, 0.98; text=@lift(@sprintf("%.1f days", t[$n] / day)), space=:relative, align=(:left, :top))
 frames = 1:2:length(t)
-record(fig, joinpath(out, "eady_vorticity.mp4"), frames, framerate=24) do nn
+record(fig, joinpath(out, get(ENV, "REGEN_MP4", "eady_vorticity.mp4")), frames, framerate=24) do nn
     n[] = nn
     isfinite(sum(ζn[])) || @warn "non-finite ζ at frame $nn"
 end

@@ -98,3 +98,17 @@ the new packages.
 * Logs: `benchmarks/runs/logs/` (copies) and `~/ocepaper-smoke-runs/logs/`.
 * Run directories, including written JLD2 output: `~/ocepaper-smoke-runs/benchdirs/<jobid>/`.
 * Batch script used: `benchmarks/runs/logs/bench.batch.used`.
+
+## Eady LES at N² = 1e-6, restarted from the figure run (2026-11-03)
+
+Restarted from checkpoints of the N² = 1e-6 figure run (job 7379) with `EADY_CHECKPOINT`. Hot path, warmup 500 steps, 2000 timed steps, H100.
+Note: the restore resets Δt to the initial 21.87 s, and the wizard brings it back down during warmup.
+
+| Restart | Job | s/step (measured) | mean Δt (measured) | SDPD (measured) | SDPD at paper Δt 16.2 s (extrapolated) | Paper |
+|---|---|---|---|---|---|---|
+| t = 6 d (iter 24121) | 7418 | 0.1771 | 19.84 s | 112 | 91 | 0.84 s/step, Δt 16.2 s, 19.2 SDPD |
+| t = 20 d (iter 102606) | 7453 | 0.1778 | 12.99 s | 73 | 91 | same |
+
+s/step is 4.7x faster than the paper's 0.84. The paper's own numbers agree with each other (16.2 s / 0.84 s = 19.3 SDPD), but its s/step is not reproduced on Oceananigans 0.116.1.
+The production run's own average was 20 d / 19774 s wall = 87 SDPD, including hourly output.
+At 20 d the flow is the most developed it gets in this run, and Δt (13 s) is below the paper's 16.2 s.
