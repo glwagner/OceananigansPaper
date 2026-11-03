@@ -85,29 +85,49 @@ function load_yinyang(filename, label)
     # panel owns; a cell is drawn by the panel that owns more than half of it
     grid = YinYangGrid(CPU(); size=(3Nφ, Nφ, 1), z=(0, 1), halo=(h, h, h), overlap)
     weights = owned_weights(grid)
-    # Drawing only cells owned > 1/2 leaves a one-cell gap along the seam (the background showed through as a
-    # dotted line), so each panel draws every cell it owns any part of; the panels overlap by about a cell there
-    owned = [interior(getregion(weights, r), :, :, 1) .> 0 for r in 1:2]
-    xyz = map(1:2) do r
+    owned = [interior(getregion(weights, r), :, :, 1) .> 1/2 for r in 1:2]
+    # Two separate surfaces leave a dark antialiasing line along the seam in CairoMakie, so for display the owned
+    # cells are placed on one lat-lon mesh at the panel resolution (90°/Nφ): each bin shows the value of an owned
+    # panel cell whose centre falls in it, and bins no centre falls in (mostly near the poles, where bins are
+    # small) take a neighbouring bin's cell. Values are copied, never interpolated.
+    Δ = 90 / Nφ
+    Nλt, Nφt = 4Nφ, 2Nφ
+    src = zeros(Int, Nλt, Nφt, 3)  # (panel, i, j); panel 0 = empty
+    for r in 1:2
         g = getregion(grid, r)
-        λ = [λnode(i, j, 1, g, Center(), Center(), Center()) for i in 1:Nx, j in 1:Ny]
-        φ = [φnode(i, j, 1, g, Center(), Center(), Center()) for i in 1:Nx, j in 1:Ny]
-        orient(r, geographic2cartesian(λ, φ)...)
+        for j in 1:Ny, i in 1:Nx
+            owned[r][i, j] || continue
+            λ = λnode(i, j, 1, g, Center(), Center(), Center())
+            φ = φnode(i, j, 1, g, Center(), Center(), Center())
+            a = clamp(floor(Int, mod(λ, 360) / Δ) + 1, 1, Nλt)
+            b = clamp(floor(Int, (φ + 90) / Δ) + 1, 1, Nφt)
+            src[a, b, :] .= (r, i, j)
+        end
     end
-    # ζ is at (Face, Face) and has the same panel size; it is drawn at the centre positions (a half-cell shift)
-    # CairoMakie depth-sorts faces within one surface but paints separate surfaces in order, so the far side of
-    # the Yang panel would be painted over Yin: also mask the cells that face away from the camera of `kw` below
-    el, az = 70, 180
-    view = (cosd(el) * cosd(az), cosd(el) * sind(az), sind(el))
-    visible = map(1:2) do r
-        x, y, z = xyz[r]
-        @. x * view[1] + y * view[2] + z * view[3] > -0.05
+    while any(==(0), view(src, :, :, 1))
+        filled = copy(src)
+        for b in 1:Nφt, a in 1:Nλt
+            src[a, b, 1] == 0 || continue
+            for (da, db) in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                a′, b′ = mod1(a + da, Nλt), clamp(b + db, 1, Nφt)
+                if src[a′, b′, 1] != 0
+                    filled[a, b, :] .= src[a′, b′, :]
+                    break
+                end
+            end
+        end
+        src = filled
     end
-    masked(a, r) = (b = Float64.(a[:, :, 1]); b[.!owned[r]] .= NaN; b = only(orient(r, b)); b[.!visible[r]] .= NaN; b)
-    ζ = n -> [masked(1e5 .* raw("ζ", n, r), r) for r in 1:2]
-    T = n -> [masked(raw("T", n, r), r) for r in 1:2]
+    λt = range(Δ / 2, 360 - Δ / 2, length=Nλt)
+    φt = range(-90 + Δ / 2, 90 - Δ / 2, length=Nφt)
+    x, y, z = geographic2cartesian(collect(λt), collect(φt))
+    # ζ is at (Face, Face) and has the same panel size; it is placed by the centre positions (a half-cell shift)
+    function remap(name, n, scale)
+        panels = [raw(name, n, r) for r in 1:2]
+        return [scale * Float64(panels[src[a, b, 1]][src[a, b, 2], src[a, b, 3], 1]) for a in 1:Nλt, b in 1:Nφt]
+    end
     @info "Yin-Yang file" filename Nφ overlap length(times) file["oceananigans_version"]
-    return GlobeRun(label, xyz, nothing, nothing, times, ζ, T)
+    return GlobeRun(label, x, y, z, times, n -> remap("ζ", n, 1e5), n -> remap("T", n, 1))
 end
 
 rundir = "/shared/greg_aeolus_earth/ocepaper-runs/figures/baroclinic_wave"
@@ -136,10 +156,10 @@ stopped_early(run, t) = run.times[end] < t - 1
 ##### Figure
 #####
 
-fig = Figure(size=(400 * Ncols, 900))
+fig = Figure(size=(400 * Ncols, 860))
 # viewmode=:fit and no protrusions make each globe fill its cell, so no negative gaps are needed (they pushed
 # the bottom row off the figure). All globes are drawn unshaded, so the Yin-Yang column matches the others.
-kw = (elevation=deg2rad(70), azimuth=deg2rad(180), aspect=:equal, viewmode=:fit, protrusions=0)
+kw = (elevation=deg2rad(70), azimuth=deg2rad(180), aspect=:equal, viewmode=:fitzoom, protrusions=0)
 shading = NoShading
 
 global_grid = LatitudeLongitudeGrid(size=(360, 180, 1), longitude=(0, 360), latitude=(-90, 90), z=(0, 1))
