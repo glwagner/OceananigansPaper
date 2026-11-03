@@ -4,7 +4,8 @@ using Printf
 using CUDA
 
 # Paper configuration (main.tex listing "eady-les"): 1024² × 64, 4 km × 4 km × 128 m
-# (Δx = 4 m, Δz = 2 m), WENO(9), N² = 1e-7, Ri = 1.
+# (Δx = 4 m, Δz = 2 m), WENO(9), N² = 1e-6, Ri = 1 (Greg 2026-11-03: 1e-6 matches the
+# caption's panel times; the 1e-7 in the paper text does not transition until ~8 days).
 # The previous 512² × 64, WENO(5), N² = 1e-6 listing is kept as eady_les_512_weno5.jl.
 arch = GPU()
 x = y = (0, 4096)
@@ -23,7 +24,7 @@ grid = RectilinearGrid(arch, size=(Nx, Ny, Nz), halo=(5, 5, 5); x, y, z,
 # so Λ = N / √(Ri)
 
 f = 1e-4
-N² = 1e-7
+N² = 1e-6
 Ri = 1
 Λ = sqrt(N² / Ri)
 parameters = (; Λ, f)
@@ -43,7 +44,7 @@ model = NonhydrostaticModel(grid; background_fields,
 bᵢ(x, y, z) = N² * z + 1e-2 * N² * Δz * (2rand() - 1)
 set!(model, b=bᵢ)
 
-# Start at CFL 0.7 with respect to the background flow (max|U| = Λ Lz ≈ 0.04 m/s, Δt₀ ≈ 69 s).
+# Start at CFL 0.7 with respect to the background flow (max|U| = Λ Lz = 0.128 m/s, Δt₀ ≈ 21.9 s).
 # A larger initial Δt (e.g. 10 minutes) violates CFL for many steps before the wizard,
 # which runs every 10 iterations and at most halves Δt per call, can catch up.
 Δx = minimum_xspacing(grid)
