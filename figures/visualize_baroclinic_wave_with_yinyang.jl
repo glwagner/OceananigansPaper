@@ -109,15 +109,22 @@ function load_yinyang(filename, label)
 end
 
 rundir = "/shared/greg_aeolus_earth/ocepaper-runs/figures/baroclinic_wave"
-files = (lat_lon  = get(ENV, "BAROCLINIC_FILE_LAT_LON",  joinpath(rundir, "baroclinic_wave_lat_lon_4.jld2")),
-         tripolar = get(ENV, "BAROCLINIC_FILE_TRIPOLAR", joinpath(rundir, "baroclinic_wave_tripolar_4.jld2")),
-         rotated  = get(ENV, "BAROCLINIC_FILE_ROTATED",  joinpath(rundir, "baroclinic_wave_rotated_lat_lon_4.jld2")),
-         yinyang  = get(ENV, "BAROCLINIC_FILE_YINYANG",  joinpath(rundir, "baroclinic_wave_yin_yang_newic_4.jld2")))
+# BAROCLINIC_SUFFIX (default "_fixed": the corrected-setup runs) picks baroclinic_wave_<grid><suffix>.jld2;
+# BAROCLINIC_GRIDS (default "lat_lon,tripolar,rotated,yinyang") picks the columns and their order
+suffix = get(ENV, "BAROCLINIC_SUFFIX", "_fixed")
+files = (lat_lon  = get(ENV, "BAROCLINIC_FILE_LAT_LON",  joinpath(rundir, "baroclinic_wave_lat_lon$suffix.jld2")),
+         tripolar = get(ENV, "BAROCLINIC_FILE_TRIPOLAR", joinpath(rundir, "baroclinic_wave_tripolar$suffix.jld2")),
+         rotated  = get(ENV, "BAROCLINIC_FILE_ROTATED",  joinpath(rundir, "baroclinic_wave_rotated_lat_lon$suffix.jld2")),
+         yinyang  = get(ENV, "BAROCLINIC_FILE_YINYANG",  joinpath(rundir, "baroclinic_wave_yin_yang$suffix.jld2")))
 
-runs = [load_standard(files.lat_lon, "Latitude-Longitude Grid"),
-        load_standard(files.tripolar, "Tripolar Grid"; mask_zeros=true),
-        load_standard(files.rotated, "Rotated Latitude-Longitude Grid"),
-        load_yinyang(files.yinyang, "Yin-Yang Grid")]
+loaders = (lat_lon  = () -> load_standard(files.lat_lon, "Latitude-Longitude Grid"),
+           tripolar = () -> load_standard(files.tripolar, "Tripolar Grid"; mask_zeros=true),
+           rotated  = () -> load_standard(files.rotated, "Rotated Latitude-Longitude Grid"),
+           yinyang  = () -> load_yinyang(files.yinyang, "Yin-Yang Grid"))
+grids = Symbol.(split(get(ENV, "BAROCLINIC_GRIDS", "lat_lon,tripolar,rotated,yinyang"), ","))
+runs = [loaders[g]() for g in grids]
+Ncols = length(runs)
+footnote = get(ENV, "BAROCLINIC_FOOTNOTE", "")
 
 # The frame of each run closest to time t (its last frame if the run stopped before t)
 frame(run, t) = argmin(abs.(run.times .- t))
@@ -127,7 +134,7 @@ stopped_early(run, t) = run.times[end] < t - 1
 ##### Figure
 #####
 
-fig = Figure(size=(1600, 900))
+fig = Figure(size=(400 * Ncols, 900))
 kw = (elevation=deg2rad(70), azimuth=deg2rad(180), aspect=:equal)
 
 global_grid = LatitudeLongitudeGrid(size=(360, 180, 1), longitude=(0, 360), latitude=(-90, 90), z=(0, 1))
@@ -169,16 +176,17 @@ for (c, run) in enumerate(runs)
     Label(fig[3, c], note, tellwidth=false, fontsize=18, color=:firebrick)
 end
 
-Colorbar(fig[1, 5], sf[:ζ], height=Relative(0.6), flipaxis=true, vertical=true,
+Colorbar(fig[1, Ncols+1], sf[:ζ], height=Relative(0.6), flipaxis=true, vertical=true,
          label="Relative vorticity (10⁻⁵ s⁻¹)", labelsize=20)
-Colorbar(fig[2, 5], sf[:T], height=Relative(0.6), flipaxis=true, vertical=true,
+Colorbar(fig[2, Ncols+1], sf[:T], height=Relative(0.6), flipaxis=true, vertical=true,
          label="Surface temperature (ᵒC)", labelsize=20)
 
 rowgap!(fig.layout, 1, Relative(-0.1))
 rowgap!(fig.layout, 2, Relative(-0.2))
-for c in 1:3
+for c in 1:Ncols-1
     colgap!(fig.layout, c, Relative(-0.04))
 end
+isempty(footnote) || Label(fig[5, 1:Ncols], footnote, fontsize=16, tellwidth=false, color=:gray30)
 
 for run in runs
     n = frame(run, t[])
@@ -190,7 +198,7 @@ save(outname * ".png", fig)
 if haskey(ENV, "BAROCLINIC_FRAME_STRIDE")
     times = runs[argmax([length(r.times) for r in runs])].times
     times = times[times .≤ snapshot_day * days + 1]
-    Label(fig[4, 1:4], (@lift @sprintf("%.2f days", $t / day)), fontsize=24, tellwidth=false)
+    Label(fig[4, 1:Ncols], (@lift @sprintf("%.2f days", $t / day)), fontsize=24, tellwidth=false)
     record(fig, outname * ".mp4", times[1:parse(Int, ENV["BAROCLINIC_FRAME_STRIDE"]):end], framerate=24) do tt
         t[] = tt
     end

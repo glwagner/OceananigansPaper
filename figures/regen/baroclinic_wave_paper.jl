@@ -3,7 +3,15 @@
 # 180 days, surface ζ, T, ∇T every 0.5 days (361 frames; the figure script shows frame 361).
 # Model construction copied from benchmarks/baroclinic_wave_benchmark.jl.
 # Usage: julia --project regen/baroclinic_wave_paper.jl lat_lon|tripolar|rotated_lat_lon
+# Corrected setup (2026-11-03, from regen/baroclinic_wave_diagnose.jl; run in ~/ocepaper-wvi = Oceananigans PR #6402):
+#  - timestepper = :SplitRungeKutta3 (QAB2 is unstable in the rows next to the ±85° walls, |w| → 2.4 m/s);
+#  - T noise 1e-2, no S noise (NOISE_T / NOISE_S; the listing's rand() drives grid-scale pressure gradients);
+#  - tripolar islands use wrapped longitude (otherwise the pole at λ = 430° stays wet and step 1 blows up);
+#  - ζ = ζ₃ᶠᶠᶜ (circulation / area) instead of ∂x(v) - ∂y(u), which drops the spherical metric terms.
+# BAROCLINIC_FILENAME overrides the output file; BAROCLINIC_PROGRESS the iterations between progress lines.
 using Oceananigans
+using Oceananigans.Operators: ζ₃ᶠᶠᶜ
+using Oceananigans.AbstractOperations: KernelFunctionOperation
 using Oceananigans.OrthogonalSphericalShellGrids: RotatedLatitudeLongitudeGrid
 using Oceananigans.Units
 using SeawaterPolynomials.TEOS10: TEOS10EquationOfState
@@ -27,7 +35,8 @@ elseif grid_type == "rotated_lat_lon"
 elseif grid_type == "tripolar"
     dφ, dλ = 4, 8
     λ₀, φ₀ = 70, 55
-    cylinder(λ, φ) = ((λ - λ₀)^2 / 2dλ^2 + (φ - φ₀)^2 / 2dφ^2) < 1
+    wrap(Δλ) = mod(Δλ + 180, 360) - 180
+    cylinder(λ, φ) = (wrap(λ - λ₀)^2 / 2dλ^2 + (φ - φ₀)^2 / 2dφ^2) < 1
     cylindrical_isles(λ, φ) = H * (cylinder(λ, φ) + cylinder(λ - 180, φ) - 1)
     underlying_grid = TripolarGrid(arch; size, halo, z)
     ImmersedBoundaryGrid(underlying_grid, GridFittedBottom(cylindrical_isles))
@@ -41,12 +50,15 @@ coriolis = HydrostaticSphericalCoriolis()
 buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState())
 free_surface = SplitExplicitFreeSurface(grid, substeps=60)
 
-model = HydrostaticFreeSurfaceModel(grid; coriolis, free_surface,
+timestepper = Symbol(get(ENV, "TIMESTEPPER", "SplitRungeKutta3"))
+model = HydrostaticFreeSurfaceModel(grid; coriolis, free_surface, timestepper,
                                     buoyancy, tracers=(:T, :S),
                                     momentum_advection, tracer_advection)
 
-Tᵢ(λ, φ, z) = 30 * (1 - tanh((abs(φ) - 45) / 8)) / 2 + rand()
-Sᵢ(λ, φ, z) = 28 - 5e-3 * z + rand()
+noise_T = parse(Float64, get(ENV, "NOISE_T", "1e-2"))
+noise_S = parse(Float64, get(ENV, "NOISE_S", "0"))
+Tᵢ(λ, φ, z) = 30 * (1 - tanh((abs(φ) - 45) / 8)) / 2 + noise_T * rand()
+Sᵢ(λ, φ, z) = 28 - 5e-3 * z + noise_S * rand()
 set!(model, T=Tᵢ, S=Sᵢ)
 
 # BAROCLINIC_DT (s): the paper's 2 min blew up on the lat-lon grid at ≈ 92 days (job 7284).
@@ -60,21 +72,23 @@ simulation = Simulation(model; Δt, stop_time)
 wall = Ref(time_ns())
 function progress(sim)
     u, v, w = sim.model.velocities
+    T, S = sim.model.tracers
     umax = maximum(abs, u)
-    imax = argmax(abs.(Array(interior(u))))
-    @info @sprintf("iter %d, t = %s, max|u| = %.3e at %s, max T = %.2f, wall %s", iteration(sim), prettytime(sim),
-                   umax, string(Tuple(imax)),maximum(sim.model.tracers.T), prettytime(1e-9 * (time_ns() - wall[])))
+    @info @sprintf("iter %d, t = %s, max|u| = %.3e, max|v| = %.3e, max|w| = %.3e, T ∈ [%.3f, %.3f], S ∈ [%.3f, %.3f], max|η| = %.3f, wall %s",
+                   iteration(sim), prettytime(sim), umax, maximum(abs, v), maximum(abs, w), minimum(T), maximum(T),
+                   minimum(S), maximum(S), maximum(abs, sim.model.free_surface.displacement),
+                   prettytime(1e-9 * (time_ns() - wall[])))
     isfinite(umax) || error("non-finite velocity")
     wall[] = time_ns()
 end
-add_callback!(simulation, progress, IterationInterval(2000))
+add_callback!(simulation, progress, IterationInterval(parse(Int, get(ENV, "BAROCLINIC_PROGRESS", "2000"))))
 
 u, v, w = model.velocities
 T = model.tracers.T
-ζ = ∂x(v) - ∂y(u)
+ζ = KernelFunctionOperation{Face, Face, Center}(ζ₃ᶠᶠᶜ, grid, u, v)
 ∇T = sqrt(∂x(T)^2 + ∂y(T)^2)
 simulation.output_writers[:surface] = JLD2Writer(model, (; ζ, T, ∇T),
-                                                 filename = "baroclinic_wave_$(grid_type)_4.jld2",
+                                                 filename = get(ENV, "BAROCLINIC_FILENAME", "baroclinic_wave_$(grid_type)_4.jld2"),
                                                  indices = (:, :, grid.Nz),
                                                  schedule = TimeInterval(output_interval),
                                                  overwrite_files = true)

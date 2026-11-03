@@ -12,7 +12,8 @@ export JULIA_DEPOT_PATH=$HOME/.julia-ocepaper:$HOME/.julia
 export JULIA_PKG_PRECOMPILE_AUTO=0
 P=$HOME/OceananigansPaper
 PROJECT=${PROJECT:-$HOME/ocepaper-wvi}
-S=$P/figures/regen/baroclinic_wave_yinyang.jl
+# SCRIPT=baroclinic_wave_paper.jl runs the other grids (grid type as the sbatch argument)
+S=$P/figures/regen/${SCRIPT:-baroclinic_wave_yinyang.jl}
 RUNDIR=/shared/greg_aeolus_earth/ocepaper-runs/figures/baroclinic_wave
 mkdir -p $RUNDIR; cd $RUNDIR
 hostname; date -u; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; echo "ulimit -v: $(ulimit -v)"
@@ -26,7 +27,7 @@ if [ "${SMOKE:-0}" = 1 ]; then
     BAROCLINIC_STOP_ITERATION=300 BAROCLINIC_PROGRESS=50 BAROCLINIC_FILENAME=smoke_yy_gpu.jld2 \
         julia --startup-file=no --project=$PROJECT $S
 else
-    julia --startup-file=no --project=$PROJECT $S
+    julia --startup-file=no --project=$PROJECT $S "$@"
 fi
 rc=$?
 echo "run wall: $(( $(date +%s) - t0 )) s"; echo "=== EXIT $rc ==="; date -u; exit $rc

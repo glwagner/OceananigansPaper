@@ -51,7 +51,9 @@ coriolis = HydrostaticSphericalCoriolis()
 buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState())
 free_surface = SplitExplicitFreeSurface(grid, substeps=60, extend_halos=false)
 
-model = HydrostaticFreeSurfaceModel(grid; coriolis, free_surface,
+# SplitRungeKutta3, as in the corrected paper driver (TIMESTEPPER overrides; the earlier Yin-Yang runs used QAB2)
+timestepper = Symbol(get(ENV, "TIMESTEPPER", "SplitRungeKutta3"))
+model = HydrostaticFreeSurfaceModel(grid; coriolis, free_surface, timestepper,
                                     buoyancy, tracers=(:T, :S),
                                     momentum_advection, tracer_advection)
 
@@ -81,8 +83,8 @@ function progress(sim)
     umax, vmax = maximum(abs, u), maximum(abs, v)
     n = iteration(sim) - last_iter[]
     sps = n > 0 ? 1e-9 * (time_ns() - wall[]) / n : NaN
-    @info @sprintf("iter %d, t = %s, max|u| = %.3e, max|v| = %.3e, T ∈ [%.3f, %.3f], S ∈ [%.3f, %.3f], max|η| = %.3f, %.4f s/step, wall %s",
-                   iteration(sim), prettytime(sim), umax, vmax, minimum(T), maximum(T), minimum(S), maximum(S),
+    @info @sprintf("iter %d, t = %s, max|u| = %.3e, max|v| = %.3e, max|w| = %.3e, T ∈ [%.3f, %.3f], S ∈ [%.3f, %.3f], max|η| = %.3f, %.4f s/step, wall %s",
+                   iteration(sim), prettytime(sim), umax, vmax, maximum(abs, w), minimum(T), maximum(T), minimum(S), maximum(S),
                    maximum(abs, sim.model.free_surface.displacement), sps, prettytime(1e-9 * (time_ns() - wall0)))
     isfinite(umax) && isfinite(vmax) || error("non-finite velocity")
     wall[] = time_ns()
