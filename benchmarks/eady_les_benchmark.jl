@@ -1,6 +1,6 @@
 # Eady LES SYPD benchmark (paper config, main.tex L677: 1024×1024×64,
 # 4 km × 4 km × 128 m so Δx = 4 m and Δz = 2 m, WENO(9), adaptive Δt at CFL 0.7).
-# N² = 1e-6 (Greg 2026-11-03: matches the caption's panel times; the paper text says 1e-7).
+# N² = 1e-7 as in the paper text (Greg 2026-11-03, final; EADY_N2=1e-6 reproduces the reference run).
 # Run on a single H100. Builds the model at paper resolution and measures SYPD
 # over a short timed window via benchmarks/sypd_harness.jl. Writes JSON to
 # benchmarks/runs/eady_les_<variant>_<jobid>.json.
@@ -24,7 +24,7 @@ const Lx = parse(Float64, get(ENV, "EADY_LX", "4096"))
 const Lz = parse(Float64, get(ENV, "EADY_LZ", "128"))
 const weno_order = parse(Int, get(ENV, "EADY_WENO", "9"))
 const cfl = parse(Float64, get(ENV, "EADY_CFL", "0.7"))
-const N² = parse(Float64, get(ENV, "EADY_N2", "1e-6"))
+const N² = parse(Float64, get(ENV, "EADY_N2", "1e-7"))
 const Δt₀_env = get(ENV, "EADY_DT0", "")  # default: CFL 0.7 w.r.t. the background flow
 const checkpoint = get(ENV, "EADY_CHECKPOINT", "")
 
