@@ -52,7 +52,11 @@ function load_standard(filename, label; mask_zeros=false)
     λ = λnodes(grid, Center(), Center(), Center())
     φ = φnodes(grid, Center(), Center(), Center())
     x, y, z = geographic2cartesian(λ, φ)
-    clean(a) = (mask_zeros && (a[a .== 0] .= NaN); a)
+    # Through a polar hole CairoMakie showed the far (warm) side of the same surface as an orange disk; hide the
+    # cells facing away from the camera (elevation 70°, azimuth 180°) so the black inner sphere shows instead
+    cam = (cosd(70) * cosd(180), cosd(70) * sind(180), sind(70))
+    farside = @. x * cam[1] + y * cam[2] + z * cam[3] < -0.05
+    clean(a) = (mask_zeros && (a[a .== 0] .= NaN); view(a, axes(farside)...)[farside] .= NaN; a)  # ζ has one more row (Face)
     return GlobeRun(label, x, y, z, collect(T.times),
                     n -> clean(1e5 * interior(ζ[n], :, :, 1)),
                     n -> clean(interior(T[n], :, :, 1)))
@@ -177,8 +181,11 @@ sf = Dict{Symbol, Any}()
 for (c, run) in enumerate(runs)
     axζ = Axis3(fig[1, c]; kw...)
     axT = Axis3(fig[2, c]; kw...)
-    surface!(axζ, xg, yg, zg; color=bg, ζkw..., nan_color, shading)
-    surface!(axT, xg, yg, zg; color=bg, Tkw..., nan_color, shading)
+    # Solid black inner sphere: polar holes of the lat-lon and rotated grids (beyond the ±85° walls) show as black
+    # disks like the tripolar islands (a NaN-coloured sphere rendered as an orange disk that looked like an eddy)
+    for ax in (axζ, axT)
+        surface!(ax, xg, yg, zg; color=fill(RGBf(0, 0, 0), size(xg)), shading)
+    end
     n = @lift frame(run, $t)
     if run.y === nothing # Yin-Yang: two panels; NaN outside the owned cells is transparent
         for r in 1:2
@@ -187,8 +194,9 @@ for (c, run) in enumerate(runs)
             sf[:T] = surface!(axT, x, y, z; color=(@lift run.T($n)[r]), Tkw..., nan_color=:transparent, shading)
         end
     else
-        sf[:ζ] = surface!(axζ, run.x, run.y, run.z; color=(@lift run.ζ($n)), ζkw..., nan_color, shading)
-        sf[:T] = surface!(axT, run.x, run.y, run.z; color=(@lift run.T($n)), Tkw..., nan_color, shading)
+        # NaN (land, holes, far side) is transparent: the black inner sphere shows through
+        sf[:ζ] = surface!(axζ, run.x, run.y, run.z; color=(@lift run.ζ($n)), ζkw..., nan_color=:transparent, shading)
+        sf[:T] = surface!(axT, run.x, run.y, run.z; color=(@lift run.T($n)), Tkw..., nan_color=:transparent, shading)
     end
     for ax in (axζ, axT)
         hidedecorations!(ax)
