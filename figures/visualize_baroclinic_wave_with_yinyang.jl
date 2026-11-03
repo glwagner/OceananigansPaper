@@ -85,7 +85,9 @@ function load_yinyang(filename, label)
     # panel owns; a cell is drawn by the panel that owns more than half of it
     grid = YinYangGrid(CPU(); size=(3Nφ, Nφ, 1), z=(0, 1), halo=(h, h, h), overlap)
     weights = owned_weights(grid)
-    owned = [interior(getregion(weights, r), :, :, 1) .> 1/2 for r in 1:2]
+    # Drawing only cells owned > 1/2 leaves a one-cell gap along the seam (the background showed through as a
+    # dotted line), so each panel draws every cell it owns any part of; the panels overlap by about a cell there
+    owned = [interior(getregion(weights, r), :, :, 1) .> 0 for r in 1:2]
     xyz = map(1:2) do r
         g = getregion(grid, r)
         λ = [λnode(i, j, 1, g, Center(), Center(), Center()) for i in 1:Nx, j in 1:Ny]
@@ -135,7 +137,10 @@ stopped_early(run, t) = run.times[end] < t - 1
 #####
 
 fig = Figure(size=(400 * Ncols, 900))
-kw = (elevation=deg2rad(70), azimuth=deg2rad(180), aspect=:equal)
+# viewmode=:fit and no protrusions make each globe fill its cell, so no negative gaps are needed (they pushed
+# the bottom row off the figure). All globes are drawn unshaded, so the Yin-Yang column matches the others.
+kw = (elevation=deg2rad(70), azimuth=deg2rad(180), aspect=:equal, viewmode=:fit, protrusions=0)
+shading = NoShading
 
 global_grid = LatitudeLongitudeGrid(size=(360, 180, 1), longitude=(0, 360), latitude=(-90, 90), z=(0, 1))
 λg = λnodes(global_grid, Center(), Center(), Center())
@@ -152,19 +157,18 @@ sf = Dict{Symbol, Any}()
 for (c, run) in enumerate(runs)
     axζ = Axis3(fig[1, c]; kw...)
     axT = Axis3(fig[2, c]; kw...)
-    surface!(axζ, xg, yg, zg; color=bg, ζkw..., nan_color)
-    surface!(axT, xg, yg, zg; color=bg, Tkw..., nan_color)
+    surface!(axζ, xg, yg, zg; color=bg, ζkw..., nan_color, shading)
+    surface!(axT, xg, yg, zg; color=bg, Tkw..., nan_color, shading)
     n = @lift frame(run, $t)
     if run.y === nothing # Yin-Yang: two panels; NaN outside the owned cells is transparent
         for r in 1:2
             x, y, z = run.x[r]
-            # Lighting shades the two panels differently, so they are drawn unshaded
-            sf[:ζ] = surface!(axζ, x, y, z; color=(@lift run.ζ($n)[r]), ζkw..., nan_color=:transparent, shading=NoShading)
-            sf[:T] = surface!(axT, x, y, z; color=(@lift run.T($n)[r]), Tkw..., nan_color=:transparent, shading=NoShading)
+            sf[:ζ] = surface!(axζ, x, y, z; color=(@lift run.ζ($n)[r]), ζkw..., nan_color=:transparent, shading)
+            sf[:T] = surface!(axT, x, y, z; color=(@lift run.T($n)[r]), Tkw..., nan_color=:transparent, shading)
         end
     else
-        sf[:ζ] = surface!(axζ, run.x, run.y, run.z; color=(@lift run.ζ($n)), ζkw..., nan_color)
-        sf[:T] = surface!(axT, run.x, run.y, run.z; color=(@lift run.T($n)), Tkw..., nan_color)
+        sf[:ζ] = surface!(axζ, run.x, run.y, run.z; color=(@lift run.ζ($n)), ζkw..., nan_color, shading)
+        sf[:T] = surface!(axT, run.x, run.y, run.z; color=(@lift run.T($n)), Tkw..., nan_color, shading)
     end
     for ax in (axζ, axT)
         hidedecorations!(ax)
@@ -181,10 +185,10 @@ Colorbar(fig[1, Ncols+1], sf[:ζ], height=Relative(0.6), flipaxis=true, vertical
 Colorbar(fig[2, Ncols+1], sf[:T], height=Relative(0.6), flipaxis=true, vertical=true,
          label="Surface temperature (ᵒC)", labelsize=20)
 
-rowgap!(fig.layout, 1, Relative(-0.1))
-rowgap!(fig.layout, 2, Relative(-0.2))
+rowgap!(fig.layout, 1, 0)
+rowgap!(fig.layout, 2, 10)
 for c in 1:Ncols-1
-    colgap!(fig.layout, c, Relative(-0.04))
+    colgap!(fig.layout, c, 10)
 end
 isempty(footnote) || Label(fig[5, 1:Ncols], footnote, fontsize=16, tellwidth=false, color=:gray30)
 

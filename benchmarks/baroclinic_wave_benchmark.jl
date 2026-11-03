@@ -10,6 +10,8 @@
 using Oceananigans
 using Oceananigans.OrthogonalSphericalShellGrids: RotatedLatitudeLongitudeGrid
 using Oceananigans.Units
+using Oceananigans.Operators: ζ₃ᶠᶠᶜ
+using Oceananigans.AbstractOperations: KernelFunctionOperation
 using SeawaterPolynomials.TEOS10: TEOS10EquationOfState
 using Printf
 using CUDA
@@ -36,7 +38,8 @@ elseif grid_type == "rotated_lat_lon"
 elseif grid_type == "tripolar"
     dφ, dλ = 4, 8
     λ₀, φ₀ = 70, 55
-    cylinder(λ, φ) = ((λ - λ₀)^2 / 2dλ^2 + (φ - φ₀)^2 / 2dφ^2) < 1
+    wrap(Δλ) = mod(Δλ + 180, 360) - 180  # TripolarGrid longitudes run past 360°
+    cylinder(λ, φ) = (wrap(λ - λ₀)^2 / 2dλ^2 + (φ - φ₀)^2 / 2dφ^2) < 1
     cylindrical_isles(λ, φ) = H * (cylinder(λ, φ) + cylinder(λ - 180, φ) - 1)
     underlying_grid = TripolarGrid(arch; size, halo, z)
     ImmersedBoundaryGrid(underlying_grid, GridFittedBottom(cylindrical_isles))
@@ -50,12 +53,15 @@ coriolis = HydrostaticSphericalCoriolis()
 buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState())
 free_surface = SplitExplicitFreeSurface(grid, substeps=60)
 
-model = HydrostaticFreeSurfaceModel(grid; coriolis, free_surface,
+# Corrected setup (figures/regen/baroclinic_wave_paper.jl): SplitRungeKutta3, T noise 1e-2, no S noise.
+# TIMESTEPPER=QuasiAdamsBashforth2 reproduces the old (unstable) listing's cost.
+timestepper = Symbol(get(ENV, "TIMESTEPPER", "SplitRungeKutta3"))
+model = HydrostaticFreeSurfaceModel(grid; coriolis, free_surface, timestepper,
                                     buoyancy, tracers=(:T, :S),
                                     momentum_advection, tracer_advection)
 
-Tᵢ(λ, φ, z) = 30 * (1 - tanh((abs(φ) - 45) / 8)) / 2 + rand()
-Sᵢ(λ, φ, z) = 28 - 5e-3 * z + rand()
+Tᵢ(λ, φ, z) = 30 * (1 - tanh((abs(φ) - 45) / 8)) / 2 + 1e-2 * rand()
+Sᵢ(λ, φ, z) = 28 - 5e-3 * z
 set!(model, T=Tᵢ, S=Sᵢ)
 
 const Δt_seconds = parse(Float64, get(ENV, "BAROCLINIC_DT", string(2minutes)))
@@ -63,7 +69,7 @@ simulation = Simulation(model, Δt=Δt_seconds)
 
 u, v, w = model.velocities
 T = model.tracers.T
-ζ = ∂x(v) - ∂y(u)
+ζ = KernelFunctionOperation{Face, Face, Center}(ζ₃ᶠᶠᶜ, grid, u, v)
 ∇T = sqrt(∂x(T)^2 + ∂y(T)^2)
 simulation.output_writers[:surface] = JLD2Writer(model, (; ζ, T, ∇T),
                                                  filename = "baroclinic_wave_benchmark_$grid_type.jld2",
@@ -73,5 +79,6 @@ simulation.output_writers[:surface] = JLD2Writer(model, (; ζ, T, ∇T),
 
 measure_sypd!(simulation; name="baroclinic_wave_$grid_type",
               extra_config=(; grid_type, cells_per_degree, paper_config = (cells_per_degree == 4 && Δt_seconds == 120), Nx, Ny, Nz, dt_seconds=Δt_seconds,
+                            timestepper=string(timestepper), setup="corrected (T noise 1e-2, wrapped isles, ζ₃ᶠᶠᶜ)",
                             momentum_advection="WENOVectorInvariant(9)", tracer_advection="WENO(7)",
                             free_surface="SplitExplicitFreeSurface(substeps=60)"))
