@@ -15,8 +15,10 @@ RUNDIR=/shared/greg_aeolus_earth/ocepaper-runs/figures/$NAME
 mkdir -p $RUNDIR; cd $RUNDIR
 hostname; date -u; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; echo "ulimit -v: $(ulimit -v)"
 git -C $P rev-parse --short HEAD; git -C $P status --short | head
-julia --startup-file=no --project=$P -e 'using Pkg; Pkg.precompile()'
+# PROJECT selects the environment (default: the paper repo); ~/ocepaper-v0117 = Oceananigans v0.117.0
+PROJECT=${PROJECT:-$P}; echo "project $PROJECT"
+julia --startup-file=no --project=$PROJECT -e 'using Pkg; Pkg.precompile(); Pkg.status("Oceananigans")'
 t0=$(date +%s)
-julia --startup-file=no --project=$P "$@"
+julia --startup-file=no --project=$PROJECT "$@"
 rc=$?
 echo "run wall: $(( $(date +%s) - t0 )) s"; echo "=== EXIT $rc ==="; date -u; exit $rc

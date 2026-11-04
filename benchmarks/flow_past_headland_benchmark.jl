@@ -15,7 +15,7 @@ H, L = 256meters, 1024meters
 x, y, z = (-3L, 3L), (-L, L), (-H, 0)
 Nz = parse(Int, get(ENV, "HEADLAND_NZ", "64"))
 
-grid_kwargs = (; size=(6Nz, 2Nz, Nz), halo=(6, 6, 6), x, y, z, topology=(Bounded, Bounded, Bounded))
+grid_kwargs = (; size=(6Nz, 2Nz, Nz), halo=(6, 6, 6), x, y, z, topology=(Open, Bounded, Bounded))  # Open in x (≥ 0.117)
 underlying_grid = RectilinearGrid(GPU(); grid_kwargs...)
 
 wedge(x, y) = -H * (1 + (y + abs(x)) / δ)
@@ -67,8 +67,11 @@ prefix = "flow_past_headland_benchmark_$Nz"
 u, v, w = model.velocities
 ζ = ∂x(v) - ∂y(u)
 
-using Oceanostics: ErtelPotentialVorticity
-q = Field(ErtelPotentialVorticity(model; tracer_name=:T))
+# Ertel PV of T, as in listings/flow_past_headland.jl (Oceanostics does not support 0.117 yet)
+T = model.tracers.T
+f = model.coriolis.f
+ωx, ωy, ωz = ∂y(w) - ∂z(v), ∂z(u) - ∂x(w), ∂x(v) - ∂y(u)
+q = Field(@at (Center, Center, Center) ωx * ∂x(T) + ωy * ∂y(T) + (ωz + f) * ∂z(T))
 outputs = merge(model.velocities, model.tracers, (; ζ, q))
 
 simulation.output_writers[:xy] = JLD2Writer(model, outputs, indices = (:, :, grid.Nz),

@@ -59,8 +59,15 @@ model = NonhydrostaticModel(grid; background_fields,
                             advection = WENO(order=weno_order))
 
 Δz = minimum_zspacing(grid)
-bᵢ(x, y, z) = N² * z + 1e-2 * N² * Δz * (2rand() - 1)
-set!(model, b=bᵢ)
+# EADY_BNOISE: buoyancy noise in units of N² Δz (paper listing 1e-2). EADY_UNOISE: horizontal velocity noise in
+# units of the background velocity scale Λ Lz (default 0 = none). Used to calibrate a stronger perturbation
+# so that the transition time matches the published figure (turbulent by 4.6 d).
+const bnoise = parse(Float64, get(ENV, "EADY_BNOISE", "1e-2"))
+const unoise = parse(Float64, get(ENV, "EADY_UNOISE", "0"))
+bᵢ(x, y, z) = N² * z + bnoise * N² * Δz * (2rand() - 1)
+uᵢ(x, y, z) = unoise * Λ * Lz * (2rand() - 1)
+set!(model, b=bᵢ, u=uᵢ, v=uᵢ)
+@info @sprintf("Eady perturbation: b noise %g N² Δz, u/v noise %g Λ Lz = %.2e m/s", bnoise, unoise, unoise * Λ * Lz)
 
 # The wizard includes the background flow U = Λz (total_velocities), but it runs
 # only every 10 iterations and at most halves Δt per call, so the initial Δt must

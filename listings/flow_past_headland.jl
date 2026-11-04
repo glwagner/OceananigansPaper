@@ -8,7 +8,8 @@ H, L = 256meters, 1024meters
 x, y, z = (-3L, 3L), (-L, L), (-H, 0)
 Nz = 64
 
-grid_kwargs = (; size=(6Nz, 2Nz, Nz), halo=(6, 6, 6), x, y, z, topology=(Bounded, Bounded, Bounded))
+# Oceananigans ≥ 0.117: open boundary conditions go on `Open` sides (the tidal inflow/outflow in x)
+grid_kwargs = (; size=(6Nz, 2Nz, Nz), halo=(6, 6, 6), x, y, z, topology=(Open, Bounded, Bounded))
 underlying_grid = RectilinearGrid(GPU(); grid_kwargs...)
 
 wedge(x, y) = -H *(1 + (y + abs(x)) / δ)
@@ -79,8 +80,12 @@ prefix = "flow_past_headland_$Nz"
 u, v, w = model.velocities
 ζ = ∂x(v) - ∂y(u)
 
-using Oceanostics: ErtelPotentialVorticity
-q = Field(ErtelPotentialVorticity(model; tracer_name=:T))
+# Ertel potential vorticity of temperature, q = (ω + f ẑ) · ∇T, as Oceanostics' ErtelPotentialVorticity(model;
+# tracer_name=:T) computed it (Oceanostics does not support Oceananigans 0.117 yet)
+T = model.tracers.T
+f = model.coriolis.f
+ωx, ωy, ωz = ∂y(w) - ∂z(v), ∂z(u) - ∂x(w), ∂x(v) - ∂y(u)
+q = Field(@at (Center, Center, Center) ωx * ∂x(T) + ωy * ∂y(T) + (ωz + f) * ∂z(T))
 outputs = merge(model.velocities, model.tracers, (; ζ, q))
 
 xy_writer = JLD2Writer(model, outputs,
