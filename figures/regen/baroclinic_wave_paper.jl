@@ -48,7 +48,14 @@ momentum_advection = WENOVectorInvariant(order=9)
 tracer_advection = WENO(order=7)
 coriolis = HydrostaticSphericalCoriolis()
 buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState())
-free_surface = SplitExplicitFreeSurface(grid, substeps=60)
+# Adaptive Δt at advective CFL 0.7–1 (Greg's standing rule, 2026-11-04). BAROCLINIC_CFL (default 0.8),
+# BAROCLINIC_MAX_DT_MINUTES (default 60, meant not to bind). The barotropic substeps are sized for max_Δt.
+# BAROCLINIC_CFL=fixed restores the old fixed Δt = BAROCLINIC_DT with 60 substeps.
+cfl_env = get(ENV, "BAROCLINIC_CFL", "0.8")
+adaptive = cfl_env != "fixed"
+max_Δt = parse(Float64, get(ENV, "BAROCLINIC_MAX_DT_MINUTES", "60")) * minutes
+free_surface = adaptive ? SplitExplicitFreeSurface(grid; cfl=0.7, fixed_Δt=max_Δt) :
+                          SplitExplicitFreeSurface(grid, substeps=60)
 
 timestepper = Symbol(get(ENV, "TIMESTEPPER", "SplitRungeKutta3"))
 model = HydrostaticFreeSurfaceModel(grid; coriolis, free_surface, timestepper,
@@ -68,14 +75,18 @@ set!(model, T=Tᵢ, S=Sᵢ)
 stop_time = parse(Float64, get(ENV, "BAROCLINIC_STOP_DAYS", "180")) * days
 output_interval = parse(Float64, get(ENV, "BAROCLINIC_OUTPUT_DAYS", "0.5")) * days
 simulation = Simulation(model; Δt, stop_time)
+if adaptive
+    conjure_time_step_wizard!(simulation; cfl=parse(Float64, cfl_env), max_Δt, max_change=1.1)
+    @info "Adaptive Δt: advective CFL $cfl_env, max_Δt $(prettytime(max_Δt)), initial Δt $(prettytime(Δt))" free_surface
+end
 
 wall = Ref(time_ns())
 function progress(sim)
     u, v, w = sim.model.velocities
     T, S = sim.model.tracers
     umax = maximum(abs, u)
-    @info @sprintf("iter %d, t = %s, max|u| = %.3e, max|v| = %.3e, max|w| = %.3e, T ∈ [%.3f, %.3f], S ∈ [%.3f, %.3f], max|η| = %.3f, wall %s",
-                   iteration(sim), prettytime(sim), umax, maximum(abs, v), maximum(abs, w), minimum(T), maximum(T),
+    @info @sprintf("iter %d, t = %s, Δt = %s, max|u| = %.3e, max|v| = %.3e, max|w| = %.3e, T ∈ [%.3f, %.3f], S ∈ [%.3f, %.3f], max|η| = %.3f, wall %s",
+                   iteration(sim), prettytime(sim), prettytime(sim.Δt), umax, maximum(abs, v), maximum(abs, w), minimum(T), maximum(T),
                    minimum(S), maximum(S), maximum(abs, sim.model.free_surface.displacement),
                    prettytime(1e-9 * (time_ns() - wall[])))
     isfinite(umax) || error("non-finite velocity")
