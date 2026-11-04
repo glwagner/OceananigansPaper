@@ -77,7 +77,7 @@ panel!(3, q_plt, xq, yq, zq; colormap=colormap_q, colorrange=(-5e-8, 5e-8), labe
 title = @lift @sprintf("t / T₂ = %1.2f, U(t) = %+.3f m/s", times[$n] / T₂, U₂ * sin(2π * times[$n] / T₂))
 Label(fig[0, :], title, tellwidth=false)
 
-ui = interior(ut[ns]); Ti = interior(Tt[ns]); qi = interior(qt[ns])
+ui = raw(ut, "u", ns); Ti = raw(Tt, "T", ns); qi = raw(qt, "q", ns)
 @info "snapshot" ns times[ns] / T₂ U₂ * sin(2π * times[ns] / T₂) extrema(ui) extrema(Ti) extrema(qi) all(isfinite, ui) all(isfinite, Ti) all(isfinite, qi)
 save(joinpath(out, "flow_past_headland.png"), fig, px_per_unit=2)
 if get(ENV, "HEADLAND_ANIMATE", "1") == "1"
