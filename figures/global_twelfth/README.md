@@ -27,7 +27,7 @@ Timing (from the Delta session's log of job 3435721):
 - 17,888 steps; 12.66 h wall for the whole job.
 - 0.68 SYPD excluding startup (includes 6-hourly surface and sea-ice output, daily η, ERA5 reloads and 5-day checkpoints).
 - 0.62 SYPD including startup.
-- 0.79 SYPD "stepping only": how this was obtained is still to be confirmed with Delta.
+- No-output figure: not from this run. It comes from a separate benchmark, job 3392037: median 2.19 s/step at a fixed Δt = 10 min, which gives 0.75 SYPD. Delta first reported 0.79 by mistake. It is not in the manuscript patch.
 
 Files:
 - `setup_0dce119_transcribed.jl`: setup.jl transcribed from the Delta tmux pane (no direct ssh because of Duo). The indentation is lost; the content is complete (327 lines).

@@ -1,5 +1,5 @@
 --- a/main.tex	2026-11-04 01:15:38.847523454 +0000
-+++ b/main.tex	2026-11-04 01:16:29.274433274 +0000
++++ b/main.tex	2026-11-04 01:17:40.595305727 +0000
 @@ -291,7 +291,7 @@
  To that end, this paper proceeds in section~\ref{sec:the-library} by illustrating the basic form of Oceananigans' programmable interface with two classroom examples: two-dimensional turbulence, and a passive tracer advected by two-dimensional turbulence and forced by user-specified forcing.
  
@@ -22,7 +22,7 @@
 -At 1/6$^\circ$ tripolar resolution ($2160 \times 1080 \times 60$ cells) with $\Delta t = 15$~min after a brief spinup at $\Delta t = 5$~min, the coupled ocean--sea-ice model integrates at approximately 1.9 simulated years per wall-clock day on a single H100; the 180-day integration shown here completes in approximately 6 hours of wall time.
 +Part of our code, which uses a prescribed atmospheric state and radiation fields derived from the ERA5 reanalysis \cite{hersbach2020era5} with river runoff from JRA55-do \cite{tsujino2018jra}, and initializes ocean temperature, salinity, sea ice thickness, and sea ice concentration from the GLORYS12 reanalysis \cite{lellouche2021glorys}, is shown in listing~\ref{list:clima-ocean}.
 +Figure~\ref{fig:clima-ocean} shows both the ocean surface speed (black to yellow) and the sea ice speed (red to white colors) on 1 May 2015, after 120 days of simulation time starting from 1 January 2015, computed on four Nvidia GH200 GPUs in a single node.
-+At 1/12$^\circ$ tripolar resolution ($4320 \times 2040 \times 100$ cells, from 80$^\circ$S to the north poles) with an adaptive time step limited by a horizontal CFL number of 0.5 and capped at 10~min, the coupled ocean--sea-ice model integrates at 0.68 simulated years per wall-clock day (SYPD), including 6-hourly surface output and 5-day checkpoints (0.79 SYPD without output); the 120-day integration shown here completes in 12.7 hours of wall time, including startup.
++At 1/12$^\circ$ tripolar resolution ($4320 \times 2040 \times 100$ cells, from 80$^\circ$S to the north poles) with an adaptive time step limited by a horizontal CFL number of 0.5 and capped at 10~min, the coupled ocean--sea-ice model integrates at 0.68 simulated years per wall-clock day (SYPD), including 6-hourly surface output and 5-day checkpoints; the 120-day integration shown here completes in 12.7 hours of wall time, including startup.
  For more information about Oceananigans performance on multiple GPUs, see \citeA{silvestri2025gpu}.
  
 -\begin{jllisting}[float, caption={A coupled ocean and sea-ice simulation beneath a prescribed atmospheric state from the JRA55 reanalysis \cite{tsujino2018jra} using NumericalEarth. Ocean temperature and salinity, and sea-ice thickness and concentration, are initialized using the ECCO state estimate \cite{forget2015ecco}. The free-surface substep count is set explicitly so that the gravity-wave CFL is satisfied at the production time-step.}, label={list:clima-ocean}]
