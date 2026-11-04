@@ -1,0 +1,148 @@
+--- a/main.tex	2026-11-04 01:15:38.847523454 +0000
++++ b/main.tex	2026-11-04 01:16:29.274433274 +0000
+@@ -291,7 +291,7 @@
+ To that end, this paper proceeds in section~\ref{sec:the-library} by illustrating the basic form of Oceananigans' programmable interface with two classroom examples: two-dimensional turbulence, and a passive tracer advected by two-dimensional turbulence and forced by user-specified forcing.
+ 
+ Section~\ref{sec:equations-parameterizations} continues by writing down the Boussinesq governing equations that underpin Oceananigans' nonhydrostatic and hydrostatic models.
+-We then sketch out Oceananigans capabilities with a series of examples that progress from basic direct numerical simulations of cabbeling, to realistic tidally-forced nonhydrostatic large eddy simulations over a headland, to a 1/6$^\mathrm{th}$ degree hydrostatic, eddying, global ocean simulation.
++We then sketch out Oceananigans capabilities with a series of examples that progress from basic direct numerical simulations of cabbeling, to realistic tidally-forced nonhydrostatic large eddy simulations over a headland, to a 1/12$^\mathrm{th}$ degree hydrostatic, eddying, global ocean simulation.
+ To summarize: Oceananigans supports both nonhydrostatic and hydrostatic simulations on rectilinear and curvilinear grids with or without bathymetry.
+ A suite of pressure solvers, WENO-based advection schemes \cite{shu1997essentially}, Laplacian diffusivity, and subgrid closures including constant and dynamic Smagorinsky \cite{smagorinsky1963general, lilly1983stratified, bou2005scale} and Anisotropic Minimum Dissipation \cite{rozema2015minimum, vreugdenhil2018large} support nonhydrostatic direct and large eddy simulations of meter-scale phenomena in periodic, closed, or open domains.
+ Nonhydrostatic simulations are typically run with a rigid lid, but an experimental time-implicit free surface formulation is also supported.
+@@ -1093,64 +1093,57 @@
+ In NumericalEarth, turbulent interfacial fluxes are computed using Monin--Obukhov similarity theory \cite{monin1954basic} following \citeA{edson2014exchange} for air-sea fluxes and \citeA{grachev2007sheba} for air-ice fluxes.
+ NumericalEarth additionally provides utilities for downloading and interfacing with JRA55 reanalysis data \cite{tsujino2018jra}, building grids based on Earth bathymetry and initializing simulations from datasets including the Estimating the Circulation and Climate of the Ocean (ECCO) state estimate \cite{forget2015ecco}, Mercator Ocean's Global Ocean Reanalysis (GLORYS), and EN4 \cite{good2013en4}.
+ 
+-We illustrate NumericalEarth's capabilities by implementing a coupled ocean and sea ice simulation on a tripolar grid with a nominal 1/6th degree lateral resolution.
++We illustrate NumericalEarth's capabilities by implementing a coupled ocean and sea ice simulation on a tripolar grid with a nominal 1/12th degree lateral resolution.
+ The ocean component is based on Oceananigans' HydrostaticFreeSurfaceModel, using 9th-order WENOVectorInvariant advection for momentum and 7th order WENO advection for tracers, CATKE for vertical mixing, the TEOS10EquationOfState, and bathymetry derived from ETOPO22.
+ The sea ice component is based on the Oceananigans-based package ClimaSeaIce, using a 0-layer ``slab'' thermodynamic formulation with constant heat conductivity and a viscoplastic rheology implemented with the \citeA{kimmritz2016adaptive} solver.
+-Part of our code, which uses a prescribed atmospheric state and radiation fields derived from the JRA55 reanalysis, and initializes ocean temperature, salinity, sea ice thickness, and sea ice concentration from the ECCO state estimate, is shown in listing~\ref{list:clima-ocean}.
+-Figure~\ref{fig:clima-ocean} shows both the ocean surface speed (black to yellow) and the sea ice speed (red to white colors) generated after 180 days of simulation time on a single Nvidia H100 GPU.
+-At 1/6$^\circ$ tripolar resolution ($2160 \times 1080 \times 60$ cells) with $\Delta t = 15$~min after a brief spinup at $\Delta t = 5$~min, the coupled ocean--sea-ice model integrates at approximately 1.9 simulated years per wall-clock day on a single H100; the 180-day integration shown here completes in approximately 6 hours of wall time.
++Part of our code, which uses a prescribed atmospheric state and radiation fields derived from the ERA5 reanalysis \cite{hersbach2020era5} with river runoff from JRA55-do \cite{tsujino2018jra}, and initializes ocean temperature, salinity, sea ice thickness, and sea ice concentration from the GLORYS12 reanalysis \cite{lellouche2021glorys}, is shown in listing~\ref{list:clima-ocean}.
++Figure~\ref{fig:clima-ocean} shows both the ocean surface speed (black to yellow) and the sea ice speed (red to white colors) on 1 May 2015, after 120 days of simulation time starting from 1 January 2015, computed on four Nvidia GH200 GPUs in a single node.
++At 1/12$^\circ$ tripolar resolution ($4320 \times 2040 \times 100$ cells, from 80$^\circ$S to the north poles) with an adaptive time step limited by a horizontal CFL number of 0.5 and capped at 10~min, the coupled ocean--sea-ice model integrates at 0.68 simulated years per wall-clock day (SYPD), including 6-hourly surface output and 5-day checkpoints (0.79 SYPD without output); the 120-day integration shown here completes in 12.7 hours of wall time, including startup.
+ For more information about Oceananigans performance on multiple GPUs, see \citeA{silvestri2025gpu}.
+ 
+-\begin{jllisting}[float, caption={A coupled ocean and sea-ice simulation beneath a prescribed atmospheric state from the JRA55 reanalysis \cite{tsujino2018jra} using NumericalEarth. Ocean temperature and salinity, and sea-ice thickness and concentration, are initialized using the ECCO state estimate \cite{forget2015ecco}. The free-surface substep count is set explicitly so that the gravity-wave CFL is satisfied at the production time-step.}, label={list:clima-ocean}]
+-arch = GPU()
+-Nx, Ny, Nz = 2160, 1080, 60 # 1/6th degree
+-z = ExponentialDiscretization(Nz, -6000, 0, mutable=true) # z* vertical coord
+-underlying_grid = TripolarGrid(arch; z, size=(Nx, Ny, Nz), halo=(7, 7, 7))
+-
+-# Smoothed ETOPO1 bathymetry; minimum_depth removes shallow cells whose
+-# gravity-wave CFL would force an impractically small time step.
+-bottom_height = NumericalEarth.regrid_bathymetry(underlying_grid;
+-    minimum_depth = 10meters, interpolation_passes = 5, major_basins = 3)
++\begin{jllisting}[float, caption={A coupled ocean and sea-ice simulation on four GPUs beneath a prescribed atmospheric state from the ERA5 reanalysis \cite{hersbach2020era5} using NumericalEarth, with river runoff from JRA55-do \cite{tsujino2018jra}. Ocean temperature and salinity, and sea-ice thickness and concentration, are initialized from the GLORYS12 reanalysis \cite{lellouche2021glorys}. The grid is partitioned in $y$ across four GPUs that exchange halos with NCCL. The free-surface substep count is sized for the maximum time step.}, label={list:clima-ocean}]
++arch = NCCLDistributed(GPU(); partition=Partition(1, 4)) # 4 GPUs
++Nx, Ny, Nz = 4320, 2040, 100 # 1/12th degree
++z = ExponentialDiscretization(Nz, -6000, 0; scale=1100, mutable=true) # z*
++underlying_grid = TripolarGrid(arch; size=(Nx, Ny, Nz), halo=(7, 7, 4), z)
++bottom_height = regrid_bathymetry(underlying_grid;
++    minimum_depth=10, interpolation_passes=3) # ETOPO2022
+ grid = ImmersedBoundaryGrid(underlying_grid, GridFittedBottom(bottom_height);
+-                            active_cells_map = true)
+-
+-# Build the ocean simulation. Substeps are explicit so the gravity-wave CFL
+-# (≈ Δx_min / sqrt(g H) ≈ 14 s on subpolar 1/6° cells) is satisfied at our
+-# production Δt: 100 substeps × 9 s = Δt = 15 min covers it with margin.
+-free_surface = SplitExplicitFreeSurface(grid; substeps = 100)
+-ocean = NumericalEarth.ocean_simulation(grid;
+-    momentum_advection = WENOVectorInvariant(order=9),
+-    tracer_advection   = WENO(order=7),
+-    equation_of_state  = TEOS10EquationOfState(),
+-    free_surface)
+-
+-date = CFTime.DateTimeProlepticGregorian(1993, 1, 1)
+-dataset=ECCO4Monthly()
+-set!(ocean.model, T = NumericalEarth.Metadatum(:temperature; dataset),
+-                  S = NumericalEarth.Metadatum(:salinity; dataset))
+-
+-sea_ice = NumericalEarth.sea_ice_simulation(grid, ocean; advection=WENO(order=5))
+-set!(sea_ice.model, h = NumericalEarth.Metadatum(:sea_ice_thickness; dataset),
+-                    ℵ = NumericalEarth.Metadatum(:sea_ice_concentration; dataset))
+-
+-# Coupled with JRA55 prescribed atmosphere and prescribed radiation models that
+-# compute net radiative fluxes at the air-sea and air-ice interfaces.
+-atmosphere = NumericalEarth.JRA55PrescribedAtmosphere(arch)
+-radiation  = NumericalEarth.JRA55PrescribedRadiation(arch)
++                            active_cells_map=true)
+ 
+-coupled_model = NumericalEarth.OceanSeaIceModel(ocean, sea_ice; atmosphere, radiation)
++start_date, end_date = DateTime(2015, 1, 1), DateTime(2015, 5, 2)
++max_Δt = 10minutes
++free_surface = NumericalEarth.Oceans.default_free_surface(grid; fixed_Δt=max_Δt)
++tracer_advection = WENO(order=7, minimum_buffer_upwind_order=1)
++ocean = ocean_simulation(grid; free_surface, tracer_advection)
++
++dynamics = NumericalEarth.SeaIces.sea_ice_dynamics(grid, ocean;
++    rheology = ElastoViscoPlasticRheology(max_relaxation_parameter=120),
++    solver = SplitExplicitSolver(grid; substeps=120))
++sea_ice = sea_ice_simulation(grid, ocean; dynamics,
++    advection=IncrementalRemapping(), timestepper=:ForwardEuler)
++
++glorys = MetadataSet(:temperature, :salinity, :sea_ice_thickness,
++                     :sea_ice_concentration; dataset=GLORYSDaily(), date=start_date)
++set!(ocean.model, glorys)
++set!(sea_ice.model, glorys)
++
++atmosphere = ERA5PrescribedAtmosphere(arch; start_date, end_date)
++radiation  = ERA5PrescribedRadiation(arch; start_date, end_date)
++land = JRA55PrescribedLand(grid; dataset=MultiYearJRA55(), start_date, end_date)
++coupled_model = OceanSeaIceModel(ocean, sea_ice; atmosphere, radiation, land)
+ \end{jllisting}
+ 
+ \begin{figure}[!h]
+ \centering
+ \includegraphics[width=1.0\textwidth]{global_simulation.png}
+-\caption{Ocean surface and ice speed (masked for ice concentrations less than $10^{-3}$) in a coupled ocean and sea-ice simulation on a 1/6th degree tripolar grid \cite{murray1996explicit} from two perspectives in space.
+-The ocean and sea ice state is initialized from the ECCO state estimate \cite{forget2015ecco} and forced by the JRA55-do atmospheric reanalysis \cite{tsujino2018jra}.
++\caption{Ocean surface and ice speed (masked for ice concentrations less than $10^{-3}$) in a coupled ocean and sea-ice simulation on a 1/12th degree tripolar grid \cite{murray1996explicit} from two perspectives in space, on 1 May 2015 after 120 days of simulation. The region south of 80$^\circ$S, which the grid does not cover, is shown in gray.
++The ocean and sea ice state is initialized from the GLORYS12 reanalysis \cite{lellouche2021glorys} with the ocean at rest, and forced by the ERA5 atmospheric reanalysis \cite{hersbach2020era5} with river runoff from JRA55-do \cite{tsujino2018jra}.
+ Air-sea fluxes and air-ice fluxes and skin temperature are computed by fixed point iteration of bulk formula.
+ The air-sea bulk formulation uses \citeA{edson2014exchange} stability functions.
+ The air-ice bulk formulation uses the \citeA{grachev2007sheba} and \citeA{paulson1970mathematical} stability functions for stable and unstable conditions, respectively.
+ The sea ice model uses a 0-layer thermodynamic formulation with constant heat conductivity and a viscoplastic rheology with the solver by \citeA{kimmritz2016adaptive}.
+-The simulation is spun up with a 5 minute time step for the first 60 days and then integrated for additional 120 days with a 15 minute time step, achieving 1.9 simulated years per day (SYPD) on a single Nvidia H100 GPU.}
++The time step adapts to a horizontal CFL number of 0.5, starting from 30~s and capped at 10 minutes; the simulation achieves 0.68 simulated years per day (SYPD), including output, on four Nvidia GH200 GPUs in a single node.}
+ \label{fig:clima-ocean}
+ \end{figure}
+ 
+@@ -1174,7 +1167,7 @@
+ For idealized hydrostatic problems such as unforced initial-value problems, WENOVectorInvariant advection is often sufficient on its own.
+ This is used for the baroclinic instability simulations in listing~\ref{list:near-global}.
+ When surface forcing is included and vertical turbulence must be parameterized, we recommend CATKEVerticalDiffusivity with WENOVectorInvariant.
+-This is the numerical configuration used for the 1/6th degree simulation in listing~\ref{list:clima-ocean}.
++This is the numerical configuration used for the 1/12th degree simulation in listing~\ref{list:clima-ocean}.
+ For coarser hydrostatic simulations with unresolved mesoscale eddies, WENO schemes can still be used, albeit at lower order (7th or 5th), and long-running simulations (decades and more) typically additionally require the IsopycnalSkewSymmetricDiffusivity (also called the Gent-McWilliams and Redi diffusivities) and may benefit from area-scaled biharmonic viscosity.
+ 
+ \section{Conclusions}
+--- a/refs.bib	2026-11-04 01:15:38.848523452 +0000
++++ b/refs.bib	2026-11-04 01:16:44.627405816 +0000
+@@ -1643,3 +1643,24 @@
+   year={2025},
+   doi={10.1029/2025MS005118}
+ }
++
++@article{hersbach2020era5,
++  title={The {ERA5} global reanalysis},
++  author={Hersbach, Hans and Bell, Bill and Berrisford, Paul and Hirahara, Shoji and Hor{\'a}nyi, Andr{\'a}s and Mu{\~n}oz-Sabater, Joaqu{\'\i}n and others},
++  journal={Quarterly Journal of the Royal Meteorological Society},
++  volume={146},
++  number={730},
++  pages={1999--2049},
++  year={2020},
++  doi={10.1002/qj.3803}
++}
++
++@article{lellouche2021glorys,
++  title={The {Copernicus} Global 1/12$^\circ$ Oceanic and Sea Ice {GLORYS12} Reanalysis},
++  author={Lellouche, Jean-Michel and Greiner, Eric and Bourdall{\'e}-Badie, Romain and Garric, Gilles and Melet, Ang{\'e}lique and Dr{\'e}villon, Marie and others},
++  journal={Frontiers in Earth Science},
++  volume={9},
++  pages={698876},
++  year={2021},
++  doi={10.3389/feart.2021.698876}
++}
