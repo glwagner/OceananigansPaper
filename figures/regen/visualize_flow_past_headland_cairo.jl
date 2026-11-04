@@ -19,9 +19,22 @@ wedge(x, y) = -H * (1 + (y + abs(x)) / δ)
 ns = findfirst(t -> t ≥ parse(Float64, get(ENV, "HEADLAND_SNAPSHOT_T2", "4.55")) * T₂ - 1, times)
 
 grid = ut.grid
-xu, yu, zu = nodes(ut[1])
-xc, yc, zc = nodes(Tt[1])
-xq, yq, zq = nodes(qt[1])
+# Oceananigans 0.117.0: indexing a FieldTimeSeries on a grid with an `Open` side fails in fill_halo_regions!
+# (MethodError: objects of type Nothing are not callable). So the snapshots are read straight from the JLD2 file
+# and the nodes come from the grid and the field location instead of from fts[n].
+using JLD2
+jfile = jldopen(file)
+iters = sort(parse.(Int, keys(jfile["timeseries/t"])))
+function raw(fts, name, n)
+    a = jfile["timeseries/$name/$(iters[n])"]
+    sz = size(fts)[1:3]
+    o = (size(a) .- sz) .÷ 2  # strip halos if the writer saved them
+    return a[o[1]+1:o[1]+sz[1], o[2]+1:o[2]+sz[2], o[3]+1:o[3]+sz[3]]
+end
+fnodes(fts) = nodes(fts.grid, map(L -> L(), Oceananigans.Fields.location(fts))...)
+xu, yu, zu = fnodes(ut)
+xc, yc, zc = fnodes(Tt)
+xq, yq, zq = fnodes(qt)
 Ni = findlast(x -> x ≤ 1496, xc)
 
 # Mask cells inside the headland (GridFittedBottom: solid where z ≤ wedge(x, y)). mask_immersed_field! fails on
@@ -31,9 +44,9 @@ umask = [solid(x, y, z) for x in xu[1:Ni], y in yu, z in zu]
 Tmask = [solid(x, y, z) for x in xc[1:Ni], y in yc, z in zc]
 masked(a, m) = (b = copy(a); b[m] .= NaN; b)
 n = Observable(ns)
-u_plt = @lift masked(interior(ut[$n], 1:Ni, :, :), umask)
-T_plt = @lift masked(interior(Tt[$n], 1:Ni, :, :), Tmask)
-q_plt = @lift interior(qt[$n], 1:Ni, :, :)
+u_plt = @lift masked(raw(ut, "u", $n)[1:Ni, :, :], umask)
+T_plt = @lift masked(raw(Tt, "T", $n)[1:Ni, :, :], Tmask)
+q_plt = @lift raw(qt, "q", $n)[1:Ni, :, :]
 
 xb = range(-3072, 1496, length=300); yb = range(-1024, 1024, length=200)
 zb = [(h = wedge(x, y); h > -H ? min(h, 0.0) : NaN) for x in xb, y in yb]
