@@ -1,5 +1,13 @@
 # 1/12° global ocean–sea ice run (replaces the 1/6° listing; Greg, 2026-11-04)
 
+> **SUPERSEDED (Greg, 2026-11-04):** the figure must use the latest versions. Delta is rerunning on GlobalKiloMischief branch glw/latest-versions (4f2d40d).
+> - Versions: Oceananigans 0.116.1, NumericalEarth main 4ae6a40 (v0.9.1), ClimaSeaIce 0.7.1.
+> - Physics: same as before, except frazil_formation_depth is dropped (NumericalEarth#770 is not on main).
+> - Arguments: `120 10 0.5`, passed explicitly; the driver defaults are now 30 min and CFL 1.0.
+> - Jobs: smoke test 3527898, 120-day run 3527899 (20 h limit). Expect 1–2 weeks of queue time.
+>
+> The timing and the snapshot date below are for the OLD run. They must be replaced from the rerun before the manuscript patch is applied.
+
 The figure run is `twelfth_degree_dt10min` on DeltaAI.
 - Driver: `/u/glwagner/GlobalKiloMischief/twelfth_degree.jl` + `setup.jl` at commit 0dce119.
 - Job: Slurm 3435721, one continuous job (no restart), days 0–120.
