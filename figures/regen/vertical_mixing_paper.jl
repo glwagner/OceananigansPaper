@@ -135,7 +135,8 @@ function boundary_layer_simulation(closure, arch=CPU(); les=false, La=0.3, λ=60
         end
     else
         cf = model.closure_fields
-        κ = haskey(cf, :κc) ? cf.κc : haskey(cf, :κz) ? cf.κz : cf.κu
+        # hasproperty, not haskey: in 0.117 CATKE's closure fields are a struct (CATKEClosureFields), not a NamedTuple
+        κ = hasproperty(cf, :κc) ? cf.κc : hasproperty(cf, :κz) ? cf.κz : cf.κu
         outputs = (; b, u, κ)
     end
     simulation.output_writers[:profiles] = JLD2Writer(model, outputs, filename = name * ".jld2",
