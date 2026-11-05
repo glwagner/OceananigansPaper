@@ -1,0 +1,32 @@
+--- a/main.tex	2026-11-05 01:21:45.408406492 +0000
++++ b/main.tex	2026-11-05 02:16:37.635517298 +0000
+@@ -1037,6 +1037,9 @@
+ A cubed sphere grid \cite{sadourny1972conservative, ronchi1996cubed, ranvcic1996global, adcroft2004implementation} that covers the entire sphere and is therefore useful for aquaplanet simulations, is also implemented and currently being validated.
+ To illustrate simulations on global and near-global grids, we simulate baroclinic instability on three spherical grids: a latitude-longitude grid, a tripolar grid with islands placed over the north pole singularities, and a ``rotated'' latitude-longitude grid wherein the polar grid singularities are rotated from the geographic north pole to $55^\circ$ N, $70^\circ$ W, corresponding to the default location of the tripolar grid's two north poles.
+ Each simulation runs on a single Nvidia H100 GPU.
++The time step adapts to the flow, but in this case it is limited by the explicitly-resolved first baroclinic internal gravity wave (speed $c_1 \approx N H / \pi \approx 6 \, \mathrm{m \, s^{-1}}$) on the smallest grid cells rather than by the advective CFL condition: we cap $\Delta t$ just below the internal wave limit, at 6 minutes on the latitude-longitude and rotated grids and 12 minutes on the tripolar grid, so that the advective CFL number is mostly below 0.7.
++(The cap does not bind on the Yin-Yang grid, whose smallest cells are much larger and whose time step, 14--16 minutes, is set by advective CFL 0.8.)
++The 180-day integrations take [TBD-WALL] of wall time.
+ A portion of the code that produces the simulation is given in listing~\ref{list:near-global} and the results are visualized in figure~\ref{fig:near-global}.
+ %In addition to completing the validation of cubed sphere simulations, an interesting direction for future work is to develop capabilities for aquaplanet simulations on latitude-longitude grids, using similar approaches as used for atmosphere models \cite{richardson2007planetwrf, khairoutdinov2022global}.
+ %All of Oceananigans' grids currently use a shallow or ``thin shell'' approximation; relaxing this approximation is another direction for future work.
+@@ -1066,7 +1069,7 @@
+ buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState())
+ 
+ grid = lat_lon_grid # rotated_grid, tripolar_grid
+-free_surface = SplitExplicitFreeSurface(grid, substeps=60)
++free_surface = SplitExplicitFreeSurface(grid, cfl=0.7, fixed_Δt=6minutes)
+ model = HydrostaticFreeSurfaceModel(; grid, momentum_advection, tracer_advection,
+                                     coriolis, free_surface, buoyancy, tracers=(:T, :S))
+ 
+@@ -1074,7 +1077,9 @@
+ Sᵢ(λ, φ, z) = 28 - 5e-3 * z + rand()
+ set!(model, T=Tᵢ, S=Sᵢ)
+ 
+-simulation = Simulation(model, Δt=2minutes, stop_time=180days)               
++simulation = Simulation(model, Δt=2minutes, stop_time=180days)
++# The internal gravity wave limit, not advection, sets the time step here
++conjure_time_step_wizard!(simulation, cfl=0.8, max_Δt=6minutes) # 12 minutes on the tripolar grid
+ \end{jllisting}
+ 
+ \begin{figure}[htp]
