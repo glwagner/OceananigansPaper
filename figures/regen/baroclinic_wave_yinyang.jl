@@ -49,7 +49,14 @@ momentum_advection = WENOVectorInvariant(order=9)
 tracer_advection = WENO(order=7)
 coriolis = HydrostaticSphericalCoriolis()
 buoyancy = SeawaterBuoyancy(equation_of_state=TEOS10EquationOfState())
-free_surface = SplitExplicitFreeSurface(grid, substeps=60, extend_halos=false)
+# Adaptive Δt as in baroclinic_wave_paper.jl: wizard at advective CFL BAROCLINIC_CFL (default 0.8) with
+# max_Δt = BAROCLINIC_MAX_DT_MINUTES, set just below the explicit internal-gravity-wave limit (c₁ ≈ 5.8 m/s), which
+# binds before the advective CFL. BAROCLINIC_CFL=fixed restores the fixed Δt with 60 substeps.
+cfl_env = get(ENV, "BAROCLINIC_CFL", "0.8")
+adaptive = cfl_env != "fixed"
+max_Δt = parse(Float64, get(ENV, "BAROCLINIC_MAX_DT_MINUTES", "45")) * minutes
+free_surface = adaptive ? SplitExplicitFreeSurface(grid; cfl=0.7, fixed_Δt=max_Δt, extend_halos=false) :
+                          SplitExplicitFreeSurface(grid, substeps=60, extend_halos=false)
 
 # SplitRungeKutta3, as in the corrected paper driver (TIMESTEPPER overrides; the earlier Yin-Yang runs used QAB2)
 timestepper = Symbol(get(ENV, "TIMESTEPPER", "SplitRungeKutta3"))
@@ -72,6 +79,10 @@ stop_time = parse(Float64, get(ENV, "BAROCLINIC_STOP_DAYS", "60")) * days
 stop_iteration = parse(Float64, get(ENV, "BAROCLINIC_STOP_ITERATION", "Inf"))
 output_interval = parse(Float64, get(ENV, "BAROCLINIC_OUTPUT_DAYS", "0.25")) * days
 simulation = Simulation(model; Δt, stop_time, stop_iteration)
+if adaptive
+    conjure_time_step_wizard!(simulation; cfl=parse(Float64, cfl_env), max_Δt, max_change=1.1)
+    @info "Adaptive Δt: advective CFL $cfl_env, max_Δt $(prettytime(max_Δt)), initial Δt $(prettytime(Δt))" free_surface
+end
 get(ENV, "BAROCLINIC_YY_FIXER", "1") == "1" && add_conservation_fixer!(simulation)
 
 wall = Ref(time_ns())
@@ -83,8 +94,8 @@ function progress(sim)
     umax, vmax = maximum(abs, u), maximum(abs, v)
     n = iteration(sim) - last_iter[]
     sps = n > 0 ? 1e-9 * (time_ns() - wall[]) / n : NaN
-    @info @sprintf("iter %d, t = %s, max|u| = %.3e, max|v| = %.3e, max|w| = %.3e, T ∈ [%.3f, %.3f], S ∈ [%.3f, %.3f], max|η| = %.3f, %.4f s/step, wall %s",
-                   iteration(sim), prettytime(sim), umax, vmax, maximum(abs, w), minimum(T), maximum(T), minimum(S), maximum(S),
+    @info @sprintf("iter %d, t = %s, Δt = %s, max|u| = %.3e, max|v| = %.3e, max|w| = %.3e, T ∈ [%.3f, %.3f], S ∈ [%.3f, %.3f], max|η| = %.3f, %.4f s/step, wall %s",
+                   iteration(sim), prettytime(sim), prettytime(sim.Δt), umax, vmax, maximum(abs, w), minimum(T), maximum(T), minimum(S), maximum(S),
                    maximum(abs, sim.model.free_surface.displacement), sps, prettytime(1e-9 * (time_ns() - wall0)))
     isfinite(umax) && isfinite(vmax) || error("non-finite velocity")
     wall[] = time_ns()
