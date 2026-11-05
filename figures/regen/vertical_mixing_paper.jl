@@ -107,7 +107,8 @@ function boundary_layer_simulation(closure, arch=CPU(); les=false, La=0.3, λ=60
 
     if les
         x = y = (-200, 200)
-        grid = RectilinearGrid(arch, size=(128, 128, 128); x, y, z=(-200, 0))
+        # halo 5: v0.117 requires the halo to fit WENO(order=9) instead of enlarging it
+        grid = RectilinearGrid(arch, size=(128, 128, 128), halo=(5, 5, 5); x, y, z=(-200, 0))
         advection = WENO(order=9)
         @inline ∂z_uˢ(z, t, p) = 2 * p.k * p.uˢ * exp(2 * p.k * z)
         stokes_drift = UniformStokesDrift(grid; ∂z_uˢ,
