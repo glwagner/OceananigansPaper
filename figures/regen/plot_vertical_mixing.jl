@@ -22,18 +22,20 @@ end
 set_theme!(Theme(fontsize = 14, linewidth = 2.5))
 fig = Figure(size = (900, 380), figure_padding = (10, 20, 10, 10))
 n = Observable(length(t))
-ax1 = Axis(fig[1, 1], xlabel = "Buoyancy (m s⁻²)", ylabel = "z (m)", title = "(a) Buoyancy")
+# Buoyancy in units of 10⁻³ m s⁻² so the tick labels (four of them) do not overlap
+ax1 = Axis(fig[1, 1], xlabel = "Buoyancy (10⁻³ m s⁻²)", ylabel = "z (m)", title = "(a) Buoyancy",
+           xticks = [-2.0, -1.5, -1.0, -0.5])
 ax2 = Axis(fig[1, 2], xlabel = "u (m s⁻¹)", ylabel = "z (m)", title = "(b) Zonal velocity")
 ax3 = Axis(fig[1, 3], xlabel = "κ (m² s⁻¹)", ylabel = "z (m)", title = "(c) Tracer diffusivity", xscale = log10)
 xlims!(ax3, 1e-6, 1)
 zc_les = znodes(les.b)
-ls = lines!(ax1, @lift(prof(les.b[$n])), zc_les; color=:black, label="LES")
+ls = lines!(ax1, @lift(1e3 .* prof(les.b[$n])), zc_les; color=:black, label="LES")
 lines!(ax2, @lift(prof(les.u[$n])), zc_les; color=:black)
 lines!(ax3, @lift(les_κ($n)[1]), les_κ(1)[2]; color=:black)
 handles = Any[ls]
 for (nm, c, s) in zip(names, colors, styles)
     d = col[nm]; zc = znodes(d.b); zf = znodes(d.κ)
-    push!(handles, lines!(ax1, @lift(prof(d.b[$n])), zc; color=c, linestyle=s))
+    push!(handles, lines!(ax1, @lift(1e3 .* prof(d.b[$n])), zc; color=c, linestyle=s))
     lines!(ax2, @lift(prof(d.u[$n])), zc; color=c, linestyle=s)
     lines!(ax3, @lift(max.(prof(d.κ[$n]), 1e-7)), zf; color=c, linestyle=s)
 end
