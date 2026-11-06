@@ -121,8 +121,11 @@ function boundary_layer_simulation(closure, arch=CPU(); les=false, La=0.3, λ=60
         set!(model, b = z -> N² * z)
     end
 
-    simulation = Simulation(model; Δt=5minute, stop_time=2days)
-    les && conjure_time_step_wizard!(simulation, cfl=0.7)
+    # LES: start at Δt = 10 s and let the wizard grow it to advective CFL 0.7. Starting at 5 min (with the fluid at
+    # rest the wizard has no velocity to limit it) went NaN within 10 iterations on v0.117 (job 8833).
+    simulation = Simulation(model; Δt = les ? 10 : 5minute, stop_time=2days)
+    les && conjure_time_step_wizard!(simulation, cfl=0.7, max_change=1.1)
+    les && add_callback!(simulation, sim -> isfinite(maximum(abs, sim.model.velocities.w)) || error("LES went NaN at iteration $(iteration(sim))"), IterationInterval(100))
 
     u, v, w = model.velocities
     b = model.tracers.b
