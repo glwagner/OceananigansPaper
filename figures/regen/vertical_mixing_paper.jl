@@ -130,10 +130,10 @@ function boundary_layer_simulation(closure, arch=CPU(); les=false, La=0.3, λ=60
         wb = @at (Center, Center, Face) w * b
         outputs = (; b = Average(b, dims=(1, 2)), u = Average(u, dims=(1, 2)),
                      wb = Average(wb, dims=(1, 2)))
-        add_callback!(simulation, IterationInterval(500)) do sim
-            @info @sprintf("LES iter %d t %s Δt %s max|w| %.2e", iteration(sim), prettytime(sim),
-                           prettytime(sim.Δt), maximum(abs, w))
-        end
+        # v0.117 has no do-block method of add_callback! (the function must come second)
+        les_progress(sim) = @info @sprintf("LES iter %d t %s Δt %s max|w| %.2e", iteration(sim), prettytime(sim),
+                                           prettytime(sim.Δt), maximum(abs, w))
+        add_callback!(simulation, les_progress, IterationInterval(500))
     else
         cf = model.closure_fields
         # hasproperty, not haskey: in 0.117 CATKE's closure fields are a struct (CATKEClosureFields), not a NamedTuple
