@@ -43,7 +43,8 @@ model = NonhydrostaticModel(grid; background_fields,
 
 Δz = minimum_zspacing(grid)
 bᵢ(x, y, z) = N² * z + 1e-2 * N² * Δz * (2rand() - 1)
-set!(model, b=bᵢ)
+uᵢ(x, y, z) = 1e-2 * Λ * Lz * (2rand() - 1) # seeds the instability so it saturates after ≈ 5-6 days
+set!(model, b=bᵢ, u=uᵢ, v=uᵢ)
 
 # Start at CFL 0.7 with respect to the background flow (max|U| = Λ Lz ≈ 0.040 m/s, Δt₀ ≈ 69.7 s).
 # A larger initial Δt (e.g. 10 minutes) violates CFL for many steps before the wizard,
