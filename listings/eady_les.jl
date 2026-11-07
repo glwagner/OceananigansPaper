@@ -72,14 +72,12 @@ add_callback!(simulation, progress, IterationInterval(100))
 u, v, w = model.velocities
 b = model.tracers.b
 ζ = ∂x(v) - ∂y(u)
-s = @at (Center, Center, Center) sqrt(u^2 + v^2)
-∇b² = @at (Center, Center, Center) ∂x(b)^2 + ∂y(b)^2
-outputs = merge(model.velocities, model.tracers, (; ζ, s, ∇b²))
-
-xy = JLD2Writer(model, outputs,
-                filename = "eady_les_512_weno5.jld2",
+# Surface vorticity only, in single precision: all 7 fields every 10 minutes at 1024² would be ~250 GB over 30 days
+xy = JLD2Writer(model, (; ζ),
+                filename = "eady_les_1024_64_xyN.jld2",
                 schedule = TimeInterval(10minutes),
                 indices = (:, :, Nz),
+                array_type = Array{Float32},
                 overwrite_files = true)
 
 simulation.output_writers[:xy] = xy
