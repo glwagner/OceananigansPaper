@@ -43,6 +43,7 @@ model = NonhydrostaticModel(grid; background_fields,
 
 Δz = minimum_zspacing(grid)
 bᵢ(x, y, z) = N² * z + 1e-2 * N² * Δz * (2rand() - 1)
+Lz = z[2] - z[1]
 uᵢ(x, y, z) = 1e-2 * Λ * Lz * (2rand() - 1) # seeds the instability so it saturates after ≈ 5-6 days
 set!(model, b=bᵢ, u=uᵢ, v=uᵢ)
 
@@ -50,7 +51,6 @@ set!(model, b=bᵢ, u=uᵢ, v=uᵢ)
 # A larger initial Δt (e.g. 10 minutes) violates CFL for many steps before the wizard,
 # which runs every 10 iterations and at most halves Δt per call, can catch up.
 Δx = minimum_xspacing(grid)
-Lz = z[2] - z[1]
 Δt₀ = 0.7 * Δx / (Λ * Lz)
 simulation = Simulation(model, Δt=Δt₀, stop_time=30days)
 conjure_time_step_wizard!(simulation, cfl=0.7)
