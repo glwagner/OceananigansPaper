@@ -33,16 +33,19 @@ function xyshift(f, dx=dx, dy=dy)
     return f
 end
 
-n1 = 110 + 1
+# Panels by time (output every 10 minutes): transition, merging cyclones, dominant eddy, mature eddy
+panel_days = (6, 8, 12, 20)
+nearest(d) = argmin(abs.(ζt.times .- d * 86400))
+n1 = nearest(panel_days[1])
 ζ1 = xyshift(ζt[n1])
 
-n2 = 145
+n2 = nearest(panel_days[2])
 ζ2 = xyshift(ζt[n2])
 
-n3 = 185
+n3 = nearest(panel_days[3])
 ζ3 = xyshift(ζt[n3])
 
-n4 = length(ζt)
+n4 = nearest(panel_days[4])
 ζ4 = xyshift(ζt[n4])
 
 #ζlims = (-5e-4, 5e-4)
@@ -71,9 +74,9 @@ x = 0.02
 y = 0.98
 space = :relative
 align = (:left, :top)
-text!(axζ1, x, y; align, space, text="4.6 days")
-text!(axζ2, x, y; align, space, text="6 days")
-text!(axζ3, y, x; align=(:right, :bottom), space, text="7.7 days")
-text!(axζ4, x, y; align, space, text="20 days")
+text!(axζ1, x, y; align, space, text="$(panel_days[1]) days")
+text!(axζ2, x, y; align, space, text="$(panel_days[2]) days")
+text!(axζ3, y, x; align=(:right, :bottom), space, text="$(panel_days[3]) days")
+text!(axζ4, x, y; align, space, text="$(panel_days[4]) days")
 
 save("eady_vorticity.png", fig, px_per_unit=4)
