@@ -42,11 +42,22 @@ n1 = nearest(panel_days[1])
 n2 = nearest(panel_days[2])
 ζ2 = xyshift(ζt[n2])
 
+# Once one cyclone dominates (≳ 12 days), shift the periodic domain so it sits in the middle of the panel:
+# find the 32×32-cell block with the largest mean ζ and move it to the centre.
+function centre_cyclone(f; b=32)
+    ζi = interior(f, :, :, 1)
+    Nx, Ny = size(ζi)
+    blocks = [sum(@view ζi[(i-1)*b+1:i*b, (j-1)*b+1:j*b]) for i in 1:Nx÷b, j in 1:Ny÷b]
+    I = argmax(blocks)
+    ic, jc = (I[1] - 1/2) * b, (I[2] - 1/2) * b
+    return xyshift(f, round(Int, Nx/2 - ic), round(Int, Ny/2 - jc))
+end
+
 n3 = nearest(panel_days[3])
-ζ3 = xyshift(ζt[n3])
+ζ3 = centre_cyclone(ζt[n3])
 
 n4 = nearest(panel_days[4])
-ζ4 = xyshift(ζt[n4])
+ζ4 = centre_cyclone(ζt[n4])
 
 #ζlims = (-5e-4, 5e-4)
 ζlims = (-1e-3, 1e-3)
