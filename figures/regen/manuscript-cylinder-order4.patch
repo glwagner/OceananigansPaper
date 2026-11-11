@@ -1,0 +1,30 @@
+--- a/main.tex	2026-11-11 00:31:52.084154825 +0000
++++ b/main.tex	2026-11-11 00:31:52.468154140 +0000
+@@ -561,7 +561,8 @@
+ cylinder(x, y) = (x^2 + y^2) ≤ r^2
+ grid = ImmersedBoundaryGrid(grid, GridFittedBoundary(cylinder))
+ 
+-closure = ScalarDiffusivity(ν=1/Re)
++closure = ScalarDiffusivity(ν=1/Re, stencil_order=4)
++advection = Centered(order=4)
+ 
+ no_slip = FieldBoundaryConditions(immersed=ValueBoundaryCondition(0))
+ boundary_conditions = (u=no_slip, v=no_slip)
+@@ -572,7 +573,7 @@
+ Fu = Relaxation(target=U; mask, rate=1)
+ Fv = Relaxation(target=0; mask, rate=1)
+ 
+-model = NonhydrostaticModel(; grid, closure, boundary_conditions, forcing=(u=Fu, v=Fv))
++model = NonhydrostaticModel(; grid, closure, advection, boundary_conditions, forcing=(u=Fu, v=Fv))
+ \end{jllisting}
+ 
+ Results obtained with listing~\ref{list:flow-around-cylinder} for $Re=100$, $Re=1000$, and a modified version of listing~\ref{list:flow-around-cylinder} for large eddy simulation ($Re \to \infty)$ are visualized in figure~\ref{fig:flow-around-cylinder}.
+@@ -581,7 +582,7 @@
+ \begin{figure}[htp]
+ \centering
+ \includegraphics[width=1.0\textwidth]{flow_around_cylinder.png}
+-\caption{Vorticity snapshots in simulations of flow around a cylinder. The top two panels show vorticity in direct numerical simulations (DNS) that use a molecular ScalarDiffusivity closure and Centered(order=2) advection with Reynolds numbers (Re) of 100 (top panel) and 1000 (middle panel). The bottom panel shows a large eddy simulation (LES) with no closure and a WENO(order=9) advection scheme. Note that the sponge layer could be replaced with an PerturbationAdvection open boundary condition if desired. The figures are oriented so that $x$ varies in the horizontal direction and $y$ varies in the vertical direction.}
++\caption{Vorticity snapshots in simulations of flow around a cylinder. The top two panels show vorticity in direct numerical simulations (DNS) that use a molecular ScalarDiffusivity closure with a fourth-order diffusion stencil and Centered(order=4) advection with Reynolds numbers (Re) of 100 (top panel) and 1000 (middle panel). The bottom panel shows a large eddy simulation (LES) with no closure and a WENO(order=9) advection scheme. Note that the sponge layer could be replaced with an PerturbationAdvection open boundary condition if desired. The figures are oriented so that $x$ varies in the horizontal direction and $y$ varies in the vertical direction.}
+ \label{fig:flow-around-cylinder}
+ \end{figure}
+ 
