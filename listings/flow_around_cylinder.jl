@@ -11,13 +11,14 @@ using CUDA
 @inline u_drag(i, j, k, grid, clock, f, cᴰ) = @inbounds - cᴰ * f.u[i, j, k] * speedᶠᶜᶜ(i, j, k, grid, f.u, f.v)
 @inline v_drag(i, j, k, grid, clock, f, cᴰ) = @inbounds - cᴰ * f.v[i, j, k] * speedᶜᶠᶜ(i, j, k, grid, f.u, f.v)
 
-config = :les
+config = Symbol(get(ENV, "CYLINDER_CONFIG", "les"))
+config in (:dns, :les) || error("CYLINDER_CONFIG must be dns or les")
 u∞ = 1
 r = 1/2
 arch = GPU()
 stop_time = 200
 
-for Re in [Inf]
+for Re in (config == :dns ? [100, 1000] : [Inf])
     if config == :dns
         if Re <= 100
             Ny = 512 
@@ -55,8 +56,8 @@ for Re in [Inf]
     grid = ImmersedBoundaryGrid(grid, GridFittedBoundary(cylinder))
 
     if config == :dns
-        advection = Centered(order=2)
-        closure = ScalarDiffusivity(ν=1/Re)
+        advection = Centered(order=4)
+        closure = ScalarDiffusivity(ν=1/Re, stencil_order=4)
 
         no_slip = ValueBoundaryCondition(0)
         velocity_bcs = FieldBoundaryConditions(immersed=no_slip)
